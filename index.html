@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="author" content="Burak Can Arikan">
+<meta name="description" content="Burak Can Arikan has a personal webpage.">
+<title>Burak Can Arikan</title>
+<link rel="stylesheet" href="style.css">
+<link rel="alternate" type="application/atom+xml" title="Burak Can Arikan" href="feed.xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+</head>
+<body>
+
+<div id="page">
+
+  <header id="header">
+    <div class="title">
+      <h1><a href="index.html">Burak Can Arıkan</a></h1>
+      <p>Master's Student in Computer Science @ TU Darmstadt</p>
+    </div>
+    <a href="index.flip.html#lights" id="lights" class="switch" title="Switch day and night"><span>Switch day and night</span><b class="caption" aria-hidden="true">Toggle Mode</b></a>
+  </header>
+
+  <div id="columns">
+
+    <nav class="tabs" aria-label="Sections">
+      <a href="#blog" class="on"><span>Blog</span></a>
+      <a href="#archive"><span>Archive</span></a>
+    </nav>
+
+    <main id="content">
+
+      <div class="cols">
+
+        <div class="primary">
+
+          <!-- build.exs fills the below. -->
+
+          <section class="sheet" id="blog">
+            <a class="feed" href="feed.xml" title="Subscribe to the Atom feed">Atom</a>
+            <h2>Latest posts</h2>
+            <ul class="latest"></ul>
+            <p class="none">Nothing has been posted yet.</p>
+            <p class="more"><a href="#archive">All posts are in the archive &raquo;</a></p>
+          </section>
+
+          <section class="sheet" id="archive">
+            <h2>All posts</h2>
+            <ul class="tree"></ul>
+            <p class="none">No posts yet.</p>
+          </section>
+
+        </div>
+
+        <aside class="sidebar">
+
+          <section id="about">
+            <h2>About</h2>
+            <button class="photo" type="button" popovertarget="photo" title="Click to enlarge"><img src="me.png" width="80" height="80" alt="Photo of Burak Can Arıkan"></button>
+            <p>I warmly welcome you to my personal website. Here, you can find links to (i) my blog, (ii) my Github, (iii) important PDFs including my CV, (iv) gems around the internet.</p>
+            <p>Websites that can be built statically should be built statically. I believe so, because I value your online privacy!</p>
+          </section>
+
+          <section id="contact">
+            <h2>Contact</h2>
+            <p>burak(a)canarikan(.)com <br>burakcanarikan(a)posteo(.)de</p>
+          </section>
+
+          <section id="links">
+            <h2>Links</h2>
+            <ul class="links">
+              <li><a href="https://www.github.com/rengirengine/">My Github</a>, if you have landed here for that.</li>
+              <li><a href="https://canarikan.com/">My CV in English</a> and in <a href="https://canarikan.com/">German</a>.</li>
+              <li><a href="https://www.github.com/rengirengine/">Marble animations</a> on a static page?</li>
+            </ul>
+          </section>
+
+          <section id="news">
+            <h2>What's new</h2>
+            <dl class="news">
+              <dt><time datetime="2026-10-29">29 Oct 2026</time></dt>
+              <dd>Put my webpage online.</dd>
+              <dt><time datetime="2026-10-26">26 Oct 2026</time></dt>
+              <dd>Started building my webpage.</dd>
+            </dl>
+          </section>
+
+          <section id="interests">
+            <h2>Technical Interests</h2>
+            <p>Databases, FPGAs, ML, SNNs, Signal Processing</p>
+          </section>
+
+          <section id="elsewhere">
+            <h2>Elsewhere</h2>
+            <ul class="links">
+              <li><a href="https://commons.wikimedia.org/wiki/File:Frederic_Edwin_Church_-_Autumn_-_WGA4865.jpg">Photos</a></li>
+              <li><a href="https://github.com/janestreet/hardcaml">Code</a></li>
+              <li><a href="https://imslp.org/wiki/12_Quadri_%27Paris_Quartets%27_(Telemann,_Georg_Philipp)">Surprise Me</a></li>
+            </ul>
+          </section>
+
+        </aside>
+
+      </div>
+
+    </main>
+
+  </div>
+
+</div>
+
+<footer id="footer">
+  <p>2026 Burak Can Arıkan <span aria-hidden="true">|</span> Last updated <time datetime="2026-11">11.2026</time> <span aria-hidden="true">|</span> <a href="feed.xml">Atom feed</a></p>
+</footer>
+
+<div class="marbles" aria-hidden="true">
+  <i class="red"></i>
+  <i class="blue"></i>
+  <i class="green"></i>
+  <i class="yellow"></i>
+  <i class="aqua"></i>
+  <i class="amber"></i>
+  <i class="swirl"></i>
+  <i class="galaxy"></i>
+  <i class="yellow"></i>
+  <i class="blue"></i>
+  <i class="swirl"></i>
+  <i class="red"></i>
+</div>
+
+<div class="lightbox" id="photo" popover>
+  <img src="me.png" width="360" height="450" alt="Burak Can Arıkan">
+  <p>Burak Can Arıkan <button type="button" popovertarget="photo" popovertargetaction="hide">Close</button></p>
+</div>
+
+</body>
+</html>

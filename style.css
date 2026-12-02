@@ -1,0 +1,2831 @@
+:root {
+  /* Day or night. Of the two switches below, the one set to initial is
+     on: a pair var(--day, a) var(--night, b) comes out as a by day and
+     b by night, because a var() whose switch is a mere space adds
+     nothing. The media queries after this block flip them. */
+  --day: initial;
+  --night: ;
+
+  color-scheme: var(--day, light) var(--night, dark);
+
+  /* The night palette is the one dark pages had before dark mode was a
+     setting: black paper, a deep purple ground, silver text, gold links. */
+  --ground:  var(--day, #dcf)    var(--night, #306);  /* behind the page */
+  --paper:   var(--day, #fff)    var(--night, #000);
+  --panel:   var(--day, #f6f2fc) var(--night, #000);
+  --ink:     var(--day, #333)    var(--night, #ccc);
+  --deep:    var(--day, #306)    var(--night, #fff);  /* names and titles */
+  --accent:  var(--day, #639)    var(--night, #c9f);  /* headings */
+  --muted:   var(--day, #669)    var(--night, #99c);  /* dates, counts */
+  --quiet:   var(--day, #555)    var(--night, #999);  /* quotes, captions */
+  --rim:     var(--day, #000)    var(--night, #96c);
+  --link:    var(--day, #33c)    var(--night, #fc0);
+  --visited: var(--day, #93c)    var(--night, #c9f);
+  --hover:   var(--day, #c06)    var(--night, #f6c);
+  --marked:  var(--day, #fcf)    var(--night, #606);  /* a target */
+  --select:  var(--day, #dcf)    var(--night, #639);
+  --code:    var(--day, #eef)    var(--night, #306);
+  --sheen:   var(--day, rgb(255 255 255 / 0.4)) var(--night, rgb(255 255 255 / 0.12));
+  --stripe:  var(--day, rgb(255 255 255 / 0.55)) var(--night, rgb(255 255 255 / 0.09));  /* the pinstripes */
+  --shadow:  var(--day, rgb(51 0 102 / 0.3))   var(--night, rgb(0 0 0 / 0.6));   /* under the page */
+  --gel: linear-gradient(#a983da, #9264cd 50%, #8453c2 50%, #8d5dc8);
+  --glint: inset 0 1px rgb(255 255 255 / 0.35);  /* the bright top edge of a gel */
+
+  /* Glass, the way Windows Vista and 7 drew it: whatever is behind,
+     blurred and tinted; a white rim just inside the edge; and a glow
+     behind the words on it, so that they stay easy to read over
+     anything. The header and the
+     sidebar's boxes are the same glass, with the marbles rolling by behind. */
+  --glass:   var(--day, rgb(228 216 255 / 0.55)) var(--night, rgb(51 0 102 / 0.6));
+  --frost:   blur(3px) saturate(1.5);
+  --rimlight: inset 0 0 0 1px var(--day, rgb(255 255 255 / 0.6)) var(--night, rgb(255 255 255 / 0.15));
+  --halo:    var(--day, #fff) var(--night, #000);   /* the glow behind words */
+
+  /* Type. Humanist faces that came with the computers of the 2000s:
+     Lucida Grande on Mac OS X, Segoe UI on Vista and 7, Tahoma on XP,
+     and Palatino on both. Each list ends in a near match for Linux. */
+  --sans: "Lucida Grande", "Segoe UI", Tahoma, Ubuntu, "Noto Sans", sans-serif;
+  --serif: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", P052, serif;
+  --mono: Monaco, Consolas, "Lucida Console", "DejaVu Sans Mono", monospace;
+}
+
+/* Night follows the device, and a flipped page (<html class="flip">, the
+   twin the build writes of every page) turns whichever it is into the
+   other. Paper is never dark, so only screens. */
+@media screen and (prefers-color-scheme: light) {
+  :root.flip {
+    --day: ;
+    --night: initial;
+  }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --day: ;
+    --night: initial;
+  }
+
+  :root.flip {
+    --day: initial;
+    --night: ;
+  }
+}
+
+/* Behind the page, pinstripes two pixels thick and four apart, like the
+   windows of Mac OS X before it went brushed metal. */
+html {
+  background: repeating-linear-gradient(transparent 0 4px, var(--stripe) 4px 6px) var(--ground);
+  scrollbar-color: #96c var(--day, #eef) var(--night, #000);
+  overflow-y: scroll;
+}
+
+body {
+  margin: 0;
+  padding: 30px 20px;
+  color: var(--ink);
+  font: 81.25%/1.5 var(--sans);
+}
+
+::selection {
+  background: var(--select);
+  color: var(--deep);
+}
+
+p {
+  margin: 0 0 1em;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  border: 0;
+}
+
+a:link    { color: var(--link); }
+a:visited { color: var(--visited); }
+a:hover   { color: var(--hover); }
+a:active  { color: #f06; }
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 1px dotted var(--day, #000) var(--night, #fff);
+}
+
+
+/* The paper is under the columns only, so that the header can be glass:
+   tinted, but clear enough to see the marbles roll by behind it. */
+#page {
+  max-width: 960px;
+  margin: 0 auto;
+  border: 3px double var(--rim);
+  box-shadow: 0 3px 12px var(--shadow);
+}
+
+#header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  overflow: hidden;
+  padding: 25px;
+  border-bottom: 1px solid var(--rim);
+  background: var(--glass);
+  box-shadow: var(--rimlight);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+}
+
+/* The gloss on the glass. */
+#header::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 135px;
+  background: linear-gradient(var(--sheen), rgb(255 255 255 / 0));
+}
+
+.title {
+  position: relative;
+  z-index: 1;  /* above the gloss */
+  display: inline-block;
+  border: 1px solid var(--rim);
+  background: var(--paper);
+}
+
+h1 {
+  margin: 0;
+  padding: 14px 25px 15px;
+  color: var(--deep);
+  font: normal 2.615em/1 var(--serif);
+  letter-spacing: -0.5px;
+}
+
+h1 a:link,
+h1 a:visited {
+  color: var(--deep);
+  text-decoration: none;
+}
+
+.title p {
+  margin: 0;
+  padding: 4px 25px 5px;
+  border-top: 1px solid var(--rim);
+  background: var(--gel);
+  box-shadow: var(--glint);
+  color: #fff;
+  line-height: 20px;
+  text-shadow: 0 -1px rgb(51 0 102 / 0.5);
+}
+
+
+/* The switch between day and night: a link from a page to its twin with
+   the lights the other way round, drawn as a little window onto the
+   weather. A twin's links lead to other twins, so the lights stay as they
+   are set from page to page, with no script to remember them. Arriving by
+   the switch (#lights) plays the sunset (or the sunrise) four frames at a
+   time, like a GIF. */
+
+.switch {
+  --px: 2px;  /* one pixel of the picture */
+  position: relative;
+  z-index: 1;  /* above the gloss */
+  flex: none;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid var(--rim);
+  background: var(--paper);
+  text-decoration: none;
+  cursor: pointer;
+  scroll-margin-top: 9999px;  /* arriving at #lights stays at the top */
+}
+
+.switch:hover {
+  border-color: var(--hover);
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  inset: -6px;  /* a little more to tap than to see */
+}
+
+.switch::before {
+  content: "";
+  display: block;
+  width: calc(32 * var(--px));
+  height: calc(24 * var(--px));
+  background: var(--icon-lights) 0 0 / calc(160 * var(--px)) 100% no-repeat;
+  background-position-x: calc(var(--day, 0) var(--night, -128) * var(--px));
+  transition: background-position-x 0.8s steps(4, jump-start);
+}
+
+.switch:target::before {
+  animation: lights 0.8s steps(4, jump-start);
+}
+
+/* From the frame the last page showed, the one the other way round. */
+@keyframes lights {
+  from {
+    background-position-x: calc(var(--day, -128) var(--night, 0) * var(--px));
+  }
+}
+
+.switch:active::before {
+  translate: 1px 1px;  /* pressed in */
+}
+
+.switch span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The caption under the window, on the same gel as the line under the
+   name. Screen readers already have the span above, so it is hidden
+   from them. */
+.switch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.switch .caption {
+  align-self: stretch;
+  margin: 3px -3px -3px;  /* out to the frame, over the padding */
+  padding: 1px 3px 2px;
+  border-top: 1px solid var(--rim);
+  background: var(--gel);
+  box-shadow: var(--glint);
+  color: #fff;
+  font: bold 10px/13px var(--sans);
+  text-align: center;
+  text-shadow: 0 -1px rgb(51 0 102 / 0.5);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch::before,
+  .switch:target::before {
+    transition: none;
+    animation: none;
+  }
+}
+
+
+/* Columns. The tabs hang off the left edge of this box, so it is never
+   shorter than they are: --tabs is how many there are. */
+
+/* The paper. The sidebar's boxes are glass, so the paper has a hole
+   under each one. It is laid in three parts: a band just inside the
+   edge of the columns (the box shadow below); everything in #content
+   but the sidebar, painted by the sidebar's own shadow and cut off at
+   the edge of #content; and the gap under each box, painted by that
+   box's shadow (see .sidebar section). A flex item paints after the
+   text before it, so everything else in #content (the main column, the
+   crumbs on a post) is lifted above that paper with position: relative. */
+#columns {
+  --tabs: 2;
+  --gutter: 25px;
+  position: relative;
+  display: flow-root;  /* so that a first margin inside cannot move the tabs */
+  min-height: calc(var(--tabs) * 117px + 20px);
+  padding: 0 var(--gutter) var(--gutter);
+  box-shadow: inset 0 0 0 var(--gutter) var(--paper);
+}
+
+#content {
+  min-height: calc(var(--tabs) * 117px + 20px);  /* all the way down */
+  overflow: clip;
+}
+
+#columns:has(.tabs a:nth-child(3)) { --tabs: 3; }
+#columns:has(.tabs a:nth-child(4)) { --tabs: 4; }
+#columns:has(.tabs a:nth-child(5)) { --tabs: 5; }
+
+.cols {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.primary {
+  position: relative;  /* above the paper the sidebar paints */
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sidebar {
+  flex: 0 0 260px;
+  min-width: 0;
+  margin-top: 25px;
+  font-size: 0.923em;
+  overflow-wrap: break-word;
+  box-shadow: 0 0 0 100000px var(--paper);
+}
+
+
+/* Tabs. --out says how far a tab is pulled out: 1 for the open one. */
+
+.tabs {
+  position: absolute;
+  top: 25px;
+  right: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  margin-right: 3px;  /* past the page's border */
+}
+
+.tabs a {
+  --out: 0;
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: 112px;
+  padding: 30px 6px 0 calc(5px + 6px * var(--out));
+  border: 1px solid var(--rim);
+  border-right: 0;
+  background: linear-gradient(to right, var(--light), var(--base) 75%);
+  box-shadow:
+    inset 1px 1px #fff,
+    inset -5px 0 4px -3px rgb(0 0 0 / calc(0.3 - 0.3 * var(--out)));
+  font: bold 12px/18px var(--sans);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.tabs span {
+  display: inline-block;
+  rotate: 180deg;
+}
+
+.tabs a::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 16px;
+  height: 16px;
+  background: 0 0 / 16px 16px no-repeat;
+}
+
+.tabs a[href$="#blog"]::before    { background-image: var(--icon-page); }
+.tabs a[href$="#archive"]::before { background-image: var(--icon-folder); }
+
+.tabs a:nth-child(5n + 1) { --light: #fff6b8; --base: #f7d81a; color: #5a4500; }
+.tabs a:nth-child(5n + 2) { --light: #dcf7b4; --base: #8fd13c; color: #284c00; }
+.tabs a:nth-child(5n + 3) { --light: #ffdcea; --base: #f590b8; color: #5c0a2e; }
+.tabs a:nth-child(5n + 4) { --light: #d6ebff; --base: #74b6ee; color: #0b3558; }
+.tabs a:nth-child(5n + 5) { --light: #ffe3c0; --base: #f6a340; color: #5a2e00; }
+
+.tabs a:hover {
+  --out: 0.4;
+}
+
+.tabs .on,
+.tabs .on:hover {
+  --out: 1;
+}
+
+
+/* The two sheets. The blog shows unless the archive, or something in it
+   such as a folder, is the target of the address. The swap is instant, so
+   the browser always scrolls to the right place. */
+
+.sheet {
+  display: flow-root;
+  margin: 0 -2px;
+  padding: 0 2px;
+  scroll-margin-top: 9999px;  /* a tab takes you to the top of the page */
+}
+
+#archive,
+#page:has(#archive:target, #archive :target) #blog {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+#page:has(#archive:target, #archive :target) #archive {
+  height: auto;
+  overflow: visible;
+  visibility: visible;
+}
+
+#page:has(#archive:target, #archive :target) .tabs .on {
+  --out: 0;
+}
+
+#page:has(#archive:target, #archive :target) .tabs .on:hover {
+  --out: 0.4;
+}
+
+#page:has(#archive:target, #archive :target) .tabs a[href$="#archive"] {
+  --out: 1;
+}
+
+/* Movement. The sheet that comes up is uncovered from the tab side, with
+   a line for the edge of the page as it lands; that line rests just
+   outside the sheet, where the clip hides it. Nothing moves until the
+   pointer or the keyboard is on the page, so that arriving at
+   index.html#archive from elsewhere does not start with a wipe. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .sheet {
+    position: relative;
+    clip-path: inset(0);
+  }
+
+  .sheet::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    border-left: 1px solid var(--rim);
+  }
+
+  #archive,
+  #page:has(#archive:target, #archive :target) #blog {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  #archive::after,
+  #page:has(#archive:target, #archive :target) #blog::after {
+    left: 0;
+  }
+
+  #page:has(#archive:target, #archive :target) #archive {
+    clip-path: inset(0);
+  }
+
+  #page:has(#archive:target, #archive :target) #archive::after {
+    left: 100%;
+  }
+
+  :root:hover .sheet,
+  :root:focus-within .sheet {
+    transition: clip-path 0.35s ease-out;
+  }
+
+  :root:hover .sheet::after,
+  :root:focus-within .sheet::after {
+    transition: left 0.35s ease-out;
+  }
+
+  :root:hover .tabs a,
+  :root:focus-within .tabs a {
+    transition: padding-left 0.2s, box-shadow 0.2s;
+  }
+}
+
+/* A browser without :has() gets both sheets, one under the other. */
+@supports not selector(:has(a)) {
+  #archive {
+    height: auto;
+    overflow: visible;
+    visibility: visible;
+    clip-path: none;
+  }
+
+  #archive::after {
+    display: none;
+  }
+
+  .sheet {
+    scroll-margin-top: 0;
+  }
+}
+
+.sheet h2 {
+  margin: 25px 0 0;
+  padding-bottom: 5px;
+  border-bottom: 3px double var(--rim);
+  color: var(--accent);
+  font-size: 1.231em;
+  line-height: 20px;
+}
+
+.none {
+  margin: 14px 0 0;
+  color: var(--muted);
+}
+
+.latest:not(:empty) ~ .none,
+.tree:not(:empty) ~ .none,
+.latest:empty ~ .more {
+  display: none;
+}
+
+.more {
+  margin: 10px 0 0;
+  text-align: right;
+}
+
+
+/* The feed button */
+
+.feed {
+  float: right;
+  margin-top: 28px;
+  padding: 0 4px;
+  border: 1px solid;
+  border-color: #fc9 #630 #330 #f96;
+  background: #f60;
+  font: bold 11px/13px var(--sans);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.feed:link,
+.feed:visited {
+  color: #fff;
+}
+
+
+/* Latest posts */
+
+.latest {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.latest li {
+  padding: 14px 0 16px;
+  border-bottom: 1px dashed var(--rim);
+}
+
+.latest h3 {
+  margin: 0;
+  font: normal 1.692em/1.2 var(--serif);
+}
+
+.latest h3 a:link,
+.latest h3 a:visited {
+  color: var(--deep);
+  text-decoration: none;
+}
+
+.latest h3 a:hover {
+  color: var(--hover);
+  text-decoration: underline;
+}
+
+.latest p {
+  margin: 0;
+}
+
+.latest .meta {
+  margin: 3px 0 7px;
+  color: var(--muted);
+  font-size: 0.923em;
+}
+
+.latest p:not(.meta) a,
+.latest .words {
+  white-space: nowrap;
+}
+
+.latest .words {
+  color: var(--muted);
+  font-size: 0.923em;
+}
+
+
+/* All posts: the folder tree */
+
+.tree,
+.tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--rim);
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.tree:empty {
+  display: none;
+}
+
+.tree ul {
+  margin-left: 7px;
+}
+
+.tree li {
+  scroll-margin-top: 33vh;  /* a folder that is linked to lands a third of the way down */
+}
+
+.tree ul > li {
+  position: relative;
+  padding-left: 15px;
+}
+
+.tree ul > li::before,
+.tree ul > li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  border: 0 dotted var(--rim);
+}
+
+.tree ul > li::before {
+  top: 0;
+  width: 12px;
+  height: 11px;
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+}
+
+.tree ul > li:not(:last-child)::after {
+  top: 11px;
+  bottom: 0;
+  border-left-width: 1px;
+}
+
+.tree summary {
+  display: block;
+  color: var(--deep);
+  cursor: pointer;
+}
+
+.tree summary::-webkit-details-marker {
+  display: none;
+}
+
+.tree summary::before,
+.tree .post a::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -3px;
+  background: var(--icon-folder) 0 0 / 16px 16px;
+}
+
+.tree details[open] > summary::before {
+  background-image: var(--icon-folder-open);
+}
+
+.tree .post a::before {
+  background-image: var(--icon-page);
+}
+
+.tree .post {
+  display: flex;
+  align-items: baseline;
+  gap: 0 12px;
+}
+
+.tree .post a {
+  padding-left: 20px;
+  text-indent: -20px;
+}
+
+.tree .post time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.923em;
+  white-space: nowrap;
+}
+
+.tree .count {
+  color: var(--muted);
+  font-size: 0.923em;
+}
+
+.tree li:target > details > summary {
+  background: var(--marked);
+}
+
+.tree details {
+  interpolate-size: allow-keywords;
+}
+
+.tree details::details-content {
+  height: 0;
+  overflow: clip;
+  transition: height 0.3s ease-in-out, content-visibility 0.3s allow-discrete;
+}
+
+.tree details[open]::details-content {
+  height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree details::details-content {
+    transition: none;
+  }
+}
+
+
+/* Sidebar */
+
+.sidebar section {
+  margin-bottom: 12px;
+  padding: 0 10px 10px;
+  border: 1px solid var(--rim);
+  background: var(--glass);
+  box-shadow: var(--rimlight), 0 12px var(--paper);  /* the paper in the gap below */
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+  text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo);
+}
+
+.sidebar section:last-child,
+.sidebar section > :last-child {
+  margin-bottom: 0;
+}
+
+.sidebar h2 {
+  margin: 0 -10px 10px;
+  padding: 4px 10px 5px;
+  border-bottom: 1px solid var(--rim);
+  background: var(--gel);
+  box-shadow: var(--glint);
+  color: #fff;
+  font-size: 1em;
+  line-height: 17px;
+  text-shadow: 0 -1px rgb(51 0 102 / 0.5);
+}
+
+/* The Game of Life runs behind the gel bars: the headings, the line under
+   the name and the caption of the switch. Each bar is a slot onto the
+   same field, a strip as tall as the bar: --lane is how far down the
+   field the strip starts (the default is the spaceships' lane), and
+   --shift slides the slot along, so that no two bars show the same ships
+   at the same time. Drawn white and faint, so the words stay easy to
+   read. The animations are on the second rule alone, at its top level,
+   because halt.py and halt.exs read them from there under this selector. */
+:is(.sidebar h2, .title p, .switch .caption) {
+  position: relative;
+  z-index: 0;  /* a layer of its own, so what runs behind stays under the words */
+  overflow: hidden;
+}
+
+:is(.sidebar h2, .title p, .switch .caption)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--lane, -1px));
+  right: 0;
+  left: calc(-1 * var(--shift, 0px));
+  height: 180px;
+  background-image: var(--field, var(--ships), var(--still-lifes));
+  background-repeat: repeat-x, repeat;
+  animation: life 0.8s steps(4) infinite, fly 56s steps(70) infinite;
+  filter: brightness(0) invert(1);
+  opacity: 0.3;
+  mask-image: var(--dither, none);  /* set while a post dissolves it in */
+  mask-size: 20px;                  /* four cells */
+}
+
+/* The two spaceships in the lane are 350px apart, so the slots are
+   spread over 350px, in an order that does not look like a staircase. */
+.sidebar section:nth-child(6n + 2) { --shift: 175px; }
+.sidebar section:nth-child(6n + 3) { --shift: 58px; }
+.sidebar section:nth-child(6n + 4) { --shift: 233px; }
+.sidebar section:nth-child(6n + 5) { --shift: 116px; }
+.sidebar section:nth-child(6n + 6) { --shift: 291px; }
+
+/* The line under the name carries the ships alone, in its middle, which
+   stays right when a narrow screen breaks the line in two. (The ships'
+   lane is 25px tall.) */
+.title p {
+  --field: var(--ships);
+  --lane: calc(12.5px - 50%);
+  --shift: 300px;
+}
+
+/* The caption is too short for a spaceship, so it gets the still lifes'
+   lane instead, slid along until a blinker (the one at 565px) blinks in
+   the gap between the two words. */
+.switch .caption {
+  --lane: 34px;
+  --shift: 534px;
+}
+
+@keyframes life {
+  from { background-position-y: 0, 0; }
+  to   { background-position-y: -720px, -720px; }
+}
+
+@keyframes fly {
+  from { background-position-x: 0, 0; }
+  to   { background-position-x: 700px, 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.sidebar h2, .title p, .switch .caption)::before {
+    animation: none;
+  }
+}
+
+/* A little picture before each heading, the way every sidebar had one,
+   above the Game of Life. A box not listed here simply goes without.
+   Paper gets plain headings. */
+@media screen {
+  #about     { --icon: var(--icon-about); }
+  #contact   { --icon: var(--icon-mail); }
+  #links     { --icon: var(--icon-bookmark); }
+  #news      { --icon: var(--icon-star); }
+  #interests { --icon: var(--icon-chip); }
+  #elsewhere { --icon: var(--icon-arrow); }
+  #contents  { --icon: var(--icon-list); }
+  .sidebar section:has(> .recent) { --icon: var(--icon-clock); }
+
+  .sidebar :is(#about, #contact, #links, #news, #interests, #elsewhere, #contents) > h2,
+  .sidebar section:has(> .recent) > h2 {
+    padding-left: 30px;
+  }
+
+  .sidebar :is(#about, #contact, #links, #news, #interests, #elsewhere, #contents) > h2::after,
+  .sidebar section:has(> .recent) > h2::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 8px;
+    width: 16px;
+    height: 16px;
+    background: var(--icon) 0 0 / 16px 16px no-repeat;
+  }
+}
+
+.sidebar ul {
+  margin: 0;
+  padding: 0 0 0 15px;
+  list-style: square;
+}
+
+.sidebar li {
+  margin-bottom: 4px;
+}
+
+.sidebar li:last-child,
+.news dd:last-child {
+  margin-bottom: 0;
+}
+
+.sidebar li::marker {
+  color: #f69;
+}
+
+.sidebar .links {
+  padding: 0;
+  list-style: none;
+}
+
+.links li {
+  min-height: 16px;
+  padding-left: 22px;
+  background: var(--icon-globe) 0 1px / 16px 16px no-repeat;
+}
+
+.news {
+  margin: 0;
+}
+
+.news dt {
+  color: var(--muted);
+}
+
+.news dd {
+  margin: 0 0 6px;
+}
+
+.photo {
+  position: relative;
+  float: right;
+  margin: 2px 0 4px 8px;
+  padding: 3px;
+  border: 1px solid var(--rim);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.photo:hover {
+  border-color: var(--hover);
+}
+
+.photo img {
+  display: block;
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+.photo::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 16px;
+  height: 16px;
+  border: solid var(--rim);
+  border-width: 1px 0 0 1px;
+  background: var(--paper) var(--icon-zoom) 0 0 / 16px 16px no-repeat;
+}
+
+.recent li {
+  margin-bottom: 6px;
+}
+
+.recent time {
+  display: block;
+  color: var(--muted);
+}
+
+.recent .here strong {
+  color: var(--deep);
+}
+
+#contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: toc;
+}
+
+#contents li {
+  margin: 0 0 3px;
+  padding-left: 2em;
+  text-indent: -2em;
+  counter-increment: toc;
+}
+
+#contents li::before {
+  content: counters(toc, ".");
+  display: inline-block;
+  width: 2em;
+  color: var(--muted);
+  text-indent: 0;
+}
+
+#contents ol ol {
+  margin-top: 3px;
+}
+
+#contents ol ol li {
+  padding-left: 2.5em;
+  text-indent: -2.5em;
+}
+
+#contents ol ol li::before {
+  width: 2.5em;
+}
+
+
+/* A post */
+
+.crumbs {
+  position: relative;  /* above the paper the sidebar paints, like .primary */
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 0.923em;
+}
+
+.crumbs + .cols .sidebar {
+  margin-top: 21px;  /* level with the top of the title's letters */
+}
+
+.post {
+  overflow-wrap: break-word;
+}
+
+.post-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin: 14px 0 18px;
+  padding-bottom: 7px;
+  border-bottom: 1px dashed var(--rim);
+}
+
+.post-head h2 {
+  flex: 1 0 100%;
+  margin: 0 0 4px;
+  color: var(--deep);
+  font: normal 2.154em/1.2 var(--serif);
+}
+
+.post-head .meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.923em;
+}
+
+.tools {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.tools a {
+  display: block;
+  width: 16px;
+  height: 16px;
+  padding: 2px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  background: 50% 50% / 16px 16px no-repeat;
+  font-size: 0;
+}
+
+.tools a:hover {
+  border-color: var(--rim);
+  background-color: var(--marked);
+}
+
+.tools .print    { background-image: var(--icon-printer); }
+.tools .markdown { background-image: var(--icon-markdown); }
+
+.text {
+  font-size: 1.077em;
+  line-height: 1.6;
+}
+
+.text h2,
+.text h3 {
+  margin: 24px 0 6px;
+  color: var(--accent);
+  font-size: 1.143em;
+  line-height: 1.3;
+}
+
+.text h4,
+.text h5,
+.text h6 {
+  margin: 18px 0 6px;
+  color: var(--accent);
+  font-size: 1em;
+  line-height: 1.3;
+}
+
+.text ul,
+.text ol {
+  margin: 0 0 1em;
+  padding-left: 24px;
+}
+
+.text ul {
+  list-style: square;
+}
+
+.text ul > li::marker {
+  color: #f69;
+}
+
+.text li {
+  margin-bottom: 4px;
+}
+
+.text li > ul,
+.text li > ol {
+  margin: 4px 0 0;
+}
+
+/* A task list: the checkbox stands where the bullet would. */
+.text li:has(> input[type="checkbox"], > p:first-child > input[type="checkbox"]) {
+  list-style: none;
+}
+
+.text li input[type="checkbox"] {
+  margin: 0 4px 0 -20px;
+  vertical-align: -2px;
+}
+
+.text blockquote {
+  margin: 0 0 1em;
+  padding: 1px 0 1px 12px;
+  border-left: 3px double var(--rim);
+  color: var(--quiet);
+}
+
+.text blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.text pre {
+  margin: 0 0 1em;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--rim);
+  background: var(--panel);
+  line-height: 1.45;
+}
+
+.text code,
+.text kbd,
+.text samp {
+  font-family: var(--mono);
+  font-size: 0.929em;
+}
+
+.text sup {
+  line-height: 0;  /* a footnote mark must not push its line down */
+}
+
+.text :not(pre) > code {
+  padding: 0 2px;
+  background: var(--code);
+  color: var(--deep);
+}
+
+.text table {
+  margin: 0 0 1em;
+  border-collapse: collapse;
+}
+
+.text .wide {
+  margin: 0 0 1em;
+  overflow-x: auto;
+}
+
+.text .wide table {
+  margin: 0;
+}
+
+.text th,
+.text td {
+  padding: 3px 8px;
+  border: 1px solid var(--rim);
+}
+
+.text th {
+  background: var(--ground);
+  color: var(--deep);
+}
+
+.text figure {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: 20px auto;
+  padding: 4px;
+  border: 1px solid var(--rim);
+  background: var(--paper);
+}
+
+.text figure a,
+.text figure img {
+  display: block;
+}
+
+.text figure:has(> a:hover) {
+  border-color: var(--hover);
+}
+
+/* The caption takes the picture's width instead of widening the frame. */
+.text figcaption {
+  width: 0;
+  min-width: 100%;
+  padding: 4px 0 0;
+  color: var(--quiet);
+  font-size: 0.929em;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.text p img {
+  vertical-align: middle;
+}
+
+.text hr {
+  height: 0;
+  margin: 20px 0;
+  border: 0;
+  border-top: 1px dashed var(--rim);
+}
+
+.text :target {
+  background: var(--marked);
+}
+
+.missing {
+  border-bottom: 1px dotted;
+  color: var(--day, #b00) var(--night, #f66);
+  cursor: help;
+}
+
+.footnotes {
+  margin-top: 30px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--rim);
+  font-size: 0.929em;
+}
+
+.footnotes ol {
+  margin: 0;
+}
+
+.footnotes p {
+  margin: 0 0 0.5em;
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 30px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--rim);
+  font-size: 0.923em;
+}
+
+.pager .next {
+  margin-left: auto;
+  text-align: right;
+}
+
+
+/* Footer */
+
+#footer {
+  max-width: 966px;
+  margin: 10px auto 0;
+  font-size: 0.923em;
+  text-align: center;
+}
+
+#footer p {
+  margin: 0;
+}
+
+
+/* The enlarged photo */
+
+.lightbox {
+  display: none;
+}
+
+.lightbox:popover-open {
+  display: block;
+  padding: 10px 10px 0;
+  overflow: visible;
+  border: var(--day, 0) var(--night, 1px solid var(--rim));
+  background: var(--paper);
+  color: var(--day, #666) var(--night, #999);
+}
+
+.lightbox::backdrop {
+  background: rgb(0 0 0 / 0.8);
+}
+
+.lightbox img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: calc(100vw - 60px);
+  max-height: calc(100vh - 100px);
+}
+
+.lightbox p {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0;
+  padding: 8px 0 10px;
+  font-size: 0.923em;
+  font-weight: bold;
+}
+
+.lightbox button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--day, #666) var(--night, #999);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lightbox button:hover {
+  color: var(--hover);
+}
+
+
+/* Small screens */
+
+@media (max-width: 1050px) {
+  body {
+    padding-left: 48px;
+  }
+}
+
+@media (max-width: 860px) {
+  .cols {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .primary,
+  .sidebar {
+    flex: none;
+  }
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 10px 8px 20px 44px;
+    font-size: 87.5%;
+  }
+
+  #header {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .switch {
+    --px: 1px;  /* so the name still fits on one line beside it */
+    width: min-content;  /* the window's width, or the longest word's */
+  }
+
+  .switch .caption {
+    padding: 1px 0 2px;
+    font-size: 9px;
+    line-height: 10px;
+    white-space: normal;  /* "Toggle" over "Mode", as narrow as the window */
+  }
+
+  h1 {
+    padding: 7px 12px 8px;
+    font-size: 2em;
+  }
+
+  .title p {
+    padding: 4px 12px 5px;
+  }
+
+  #columns {
+    --gutter: 12px;
+  }
+
+  .tree .post {
+    flex-wrap: wrap;
+  }
+}
+
+
+/* Print, and the print preview a post opens with its printer button */
+
+.print-note {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 2cm;
+  }
+
+  html,
+  body {
+    background: #fff;
+  }
+
+  body {
+    padding: 0;
+    color: #000;
+    font: 11pt/1.5 var(--serif);
+  }
+
+  .tabs,
+  .crumbs,
+  .crumbs ~ .cols > .sidebar,
+  .pager,
+  .tools,
+  .feed,
+  .more,
+  .photo::after,
+  .switch,
+  .marbles {
+    display: none;
+  }
+
+  #page {
+    max-width: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  #header {
+    display: block;
+    padding: 0 0 8pt;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  #header::after,
+  :is(.sidebar h2, .title p, .switch .caption)::before {
+    display: none;
+  }
+
+  .title {
+    display: block;
+    border: 0;
+  }
+
+  h1 {
+    padding: 0;
+    font-size: 16pt;
+    letter-spacing: 0;
+  }
+
+  .title p {
+    padding: 2pt 0 0;
+    border: 0;
+    background: none;
+    color: #000;
+    text-shadow: none;
+  }
+
+  #columns {
+    min-height: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  a:link,
+  a:visited {
+    color: #000;
+  }
+
+  .text {
+    font-size: 1em;
+    line-height: 1.5;
+  }
+
+  .text a[href^="http"]::after {
+    content: " <" attr(href) ">";
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+
+  .text figure a::after {
+    content: none;
+  }
+
+  .post-head {
+    border-bottom-style: solid;
+  }
+
+  .text pre {
+    white-space: pre-wrap;
+  }
+
+  .text figure,
+  .text pre,
+  .text blockquote,
+  .text tr,
+  .text li {
+    break-inside: avoid;
+  }
+
+  .text h2,
+  .text h3,
+  .text h4,
+  .text h5,
+  .text h6 {
+    break-after: avoid;
+  }
+
+  .sidebar section,
+  .sidebar h2 {
+    background: none;
+  }
+
+  .sidebar,
+  .sidebar section {
+    box-shadow: none;
+    backdrop-filter: none;
+    text-shadow: none;
+  }
+
+  .sidebar h2 {
+    color: #000;
+    text-shadow: none;
+  }
+
+  #footer {
+    max-width: none;
+    margin-top: 20pt;
+    padding-top: 5pt;
+    border-top: 1px solid #000;
+    text-align: left;
+  }
+}
+
+@media screen {
+  :root:has(#print:target) {
+    --day: initial;  /* the preview is of paper, so it is always day */
+    --night: ;
+    background: #fff;
+
+    body {
+      padding: 0 20px 30px;
+      color: #000;
+      font: 11pt/1.5 var(--serif);
+    }
+
+    .print-note {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: block;
+      margin: 0 -20px 30px;
+      padding: 5px 20px 5px 42px;
+      border-bottom: 1px solid #000;
+      background: #ffffe1 var(--icon-printer) 20px 50% / 16px 16px no-repeat;
+      font: 13px/1.5 var(--sans);
+    }
+
+    .tabs,
+    .crumbs,
+    .cols > .sidebar,
+    .pager,
+    .tools,
+    .switch,
+    .marbles {
+      display: none;
+    }
+
+    #page {
+      max-width: 640px;
+      border: 0;
+      box-shadow: none;
+    }
+
+    #header {
+      display: block;
+      padding: 0 0 8px;
+      background: none;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+
+    #header::after,
+    :is(.sidebar h2, .title p, .switch .caption)::before {
+      display: none;
+    }
+
+    .title {
+      display: block;
+      border: 0;
+    }
+
+    h1 {
+      padding: 0;
+      font-size: 16pt;
+      letter-spacing: 0;
+    }
+
+    .title p {
+      padding: 2px 0 0;
+      border: 0;
+      background: none;
+      color: #000;
+      text-shadow: none;
+    }
+
+    #columns {
+      min-height: 0;
+      padding: 0;
+      box-shadow: none;
+    }
+
+    .text {
+      font-size: 1em;
+      line-height: 1.5;
+    }
+
+    .text a[href^="http"]::after {
+      content: " <" attr(href) ">";
+      font-size: 0.85em;
+      word-break: break-all;
+    }
+
+    .text figure a::after {
+      content: none;
+    }
+
+    .post-head {
+      border-bottom-style: solid;
+    }
+
+    #footer {
+      max-width: 640px;
+      margin-top: 20px;
+      padding-top: 5px;
+      border-top: 1px solid #000;
+      text-align: left;
+    }
+  }
+}
+
+
+/* Drawn parts: data, not meant to be edited by hand. */
+
+:root {
+  --ships: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='720'%3E%3Cpath fill='%2396c' d='M60 0h4v4h-4zm15 0h4v4h-4zm345 0h4v4h-4zm15 0h4v4h-4zm-355 5h4v4h-4zm360 0h4v4h-4zm-380 5h4v4h-4zm20 0h4v4h-4zm340 0h4v4h-4zm20 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-210 45h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm-370 5h4v4h-4zm25 0h4v4h-4zm335 0h4v4h-4zm20 0h4v4h-4zm-350 5h4v4h-4zm355 0h4v4h-4zm-385 5h4v4h-4zm30 0h4v4h-4zm330 0h4v4h-4zm25 0h4v4h-4zm-380 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm335 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-530 105h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm5 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm340 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm-380 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-370 5h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm5 0h4v4h-4zm-190 50h4v4h-4zm5 0h4v4h-4zm350 0h4v4h-4zm5 0h4v4h-4zm-380 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm330 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm-385 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm335 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-530 100h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-380 5h4v4h-4zm20 0h4v4h-4zm340 0h4v4h-4zm20 0h4v4h-4zm-360 5h4v4h-4zm360 0h4v4h-4zm-380 5h4v4h-4zm15 0h4v4h-4zm345 0h4v4h-4zm15 0h4v4h-4zm-210 50h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm335 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-385 5h4v4h-4zm30 0h4v4h-4zm330 0h4v4h-4zm25 0h4v4h-4zm-355 5h4v4h-4zm355 0h4v4h-4zm-385 5h4v4h-4zm25 0h4v4h-4zm335 0h4v4h-4zm20 0h4v4h-4zm-370 5h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm-520 90h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm5 0h4v4h-4zm-370 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm340 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm-370 5h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm5 0h4v4h-4zm-210 50h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm335 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-380 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm330 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm-365 5h4v4h-4zm5 0h4v4h-4zm350 0h4v4h-4zm5 0h4v4h-4z'/%3E%3C/svg%3E");
+  --still-lifes: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='360'%3E%3Cpath fill='%2396c' d='M5 35h4v4h-4zm435 0h4v4h-4zm5 0h4v4h-4zm55 0h4v4h-4zm5 0h4v4h-4zm100 0h4v4h-4zm5 0h4v4h-4zm50 0h4v4h-4zm-655 5h4v4h-4zm435 0h4v4h-4zm5 0h4v4h-4zm50 0h4v4h-4zm15 0h4v4h-4zm55 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm30 0h4v4h-4zm10 0h4v4h-4zm40 0h4v4h-4zm10 0h4v4h-4zm-660 5h4v4h-4zm495 0h4v4h-4zm5 0h4v4h-4zm105 0h4v4h-4zm50 0h4v4h-4zm-625 60h4v4h-4zm5 0h4v4h-4zm95 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm105 0h4v4h-4zm5 0h4v4h-4zm135 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm75 0h4v4h-4zm5 0h4v4h-4zm100 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm60 0h4v4h-4zm5 0h4v4h-4zm-635 5h4v4h-4zm5 0h4v4h-4zm95 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm105 0h4v4h-4zm5 0h4v4h-4zm135 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm75 0h4v4h-4zm5 0h4v4h-4zm100 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm60 0h4v4h-4zm5 0h4v4h-4zm-645 15h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm70 0h4v4h-4zm5 0h4v4h-4zm105 0h4v4h-4zm5 0h4v4h-4zm80 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm-295 5h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm70 0h4v4h-4zm5 0h4v4h-4zm105 0h4v4h-4zm5 0h4v4h-4zm80 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm120 85h4v4h-4zm5 0h4v4h-4zm55 0h4v4h-4zm5 0h4v4h-4zm65 0h4v4h-4zm35 0h4v4h-4zm5 0h4v4h-4zm50 0h4v4h-4zm-660 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm430 0h4v4h-4zm5 0h4v4h-4zm50 0h4v4h-4zm15 0h4v4h-4zm60 0h4v4h-4zm35 0h4v4h-4zm10 0h4v4h-4zm40 0h4v4h-4zm10 0h4v4h-4zm-165 5h4v4h-4zm5 0h4v4h-4zm65 0h4v4h-4zm40 0h4v4h-4zm50 0h4v4h-4zm-625 60h4v4h-4zm5 0h4v4h-4zm95 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm105 0h4v4h-4zm5 0h4v4h-4zm135 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm75 0h4v4h-4zm5 0h4v4h-4zm100 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm60 0h4v4h-4zm5 0h4v4h-4zm-635 5h4v4h-4zm5 0h4v4h-4zm95 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm105 0h4v4h-4zm5 0h4v4h-4zm135 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm75 0h4v4h-4zm5 0h4v4h-4zm100 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm60 0h4v4h-4zm5 0h4v4h-4zm-645 15h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm70 0h4v4h-4zm5 0h4v4h-4zm105 0h4v4h-4zm5 0h4v4h-4zm80 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm-295 5h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm70 0h4v4h-4zm5 0h4v4h-4zm105 0h4v4h-4zm5 0h4v4h-4zm80 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4z'/%3E%3C/svg%3E");
+  --icon-page: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23639' d='M2 1h8v1h-8zm0 1h1v1h-1zm7 0h2v1h-2zm-7 1h1v1h-1zm7 0h1v1h-1zm2 0h1v1h-1zm-9 1h1v1h-1zm7 0h1v1h-1zm3 0h1v1h-1zm-10 1h1v1h-1zm7 0h5v1h-5zm-7 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h12v1h-12z'/%3E%3Cpath fill='%23fff' d='M3 2h6v1h-6zm0 1h6v1h-6zm0 1h6v1h-6zm0 1h6v1h-6zm0 1h1v1h-1zm7 0h3v1h-3zm-7 1h10v1h-10zm0 1h1v1h-1zm9 0h1v1h-1zm-9 1h10v1h-10zm0 1h1v1h-1zm9 0h1v1h-1zm-9 1h10v1h-10zm0 1h1v1h-1zm6 0h4v1h-4zm-6 1h10v1h-10z'/%3E%3Cpath fill='%23dcf' d='M10 3h1v1h-1zm0 1h2v1h-2z'/%3E%3Cpath fill='%23c9e' d='M4 6h6v1h-6zm0 2h8v1h-8zm0 2h8v1h-8zm0 2h5v1h-5z'/%3E%3C/svg%3E");
+  --icon-folder: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23863' d='M1 2h4v1h-4zm-1 1h1v1h-1zm5 0h1v1h-1zm-5 1h1v1h-1zm6 0h8v1h-8zm-6 1h1v1h-1zm14 0h1v1h-1zm-14 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-14 1h14v1h-14z'/%3E%3Cpath fill='%23ffe9a0' d='M1 3h4v1h-4zm0 1h1v1h-1zm4 0h1v1h-1zm-4 1h13v1h-13zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1z'/%3E%3Cpath fill='%23fc5' d='M2 4h3v1h-3zm0 2h12v1h-12zm0 1h12v1h-12zm0 1h12v1h-12zm0 1h12v1h-12zm0 1h12v1h-12zm0 1h12v1h-12z'/%3E%3Cpath fill='%23d92' d='M14 6h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm-13 1h14v1h-14z'/%3E%3C/svg%3E");
+  --icon-folder-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23863' d='M1 2h4v1h-4zm-1 1h1v1h-1zm5 0h1v1h-1zm-5 1h1v1h-1zm6 0h7v1h-7zm-6 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm4 0h12v1h-12zm-4 1h1v1h-1zm3 0h1v1h-1zm12 0h1v1h-1zm-15 1h1v1h-1zm3 0h1v1h-1zm12 0h1v1h-1zm-15 1h1v1h-1zm2 0h1v1h-1zm12 0h1v1h-1zm-14 1h1v1h-1zm2 0h1v1h-1zm12 0h1v1h-1zm-14 1h2v1h-2zm13 0h1v1h-1zm-13 1h2v1h-2zm13 0h1v1h-1zm-12 1h13v1h-13z'/%3E%3Cpath fill='%23ffe9a0' d='M1 3h4v1h-4zm0 1h1v1h-1zm4 0h1v1h-1zm-4 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm3 0h11v1h-11zm-3 1h1v1h-1zm3 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-2 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1zm0 1h1v1h-1z'/%3E%3Cpath fill='%23fc5' d='M2 4h3v1h-3zm0 1h11v1h-11zm0 1h2v1h-2zm0 1h1v1h-1zm0 1h1v1h-1zm3 0h9v1h-9zm-1 1h10v1h-10zm0 1h9v1h-9zm-1 1h10v1h-10zm0 1h9v1h-9z'/%3E%3Cpath fill='%23d92' d='M14 8h1v1h-1zm-1 2h1v1h-1zm-1 2h1v1h-1z'/%3E%3C/svg%3E");
+  --icon-globe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23536' d='M5 1h6v1h-6zm-1 1h1v1h-1zm7 0h1v1h-1zm-8 1h1v1h-1zm9 0h1v1h-1zm-10 1h1v1h-1zm11 0h1v1h-1zm-12 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-12 1h1v1h-1zm11 0h1v1h-1zm-10 1h1v1h-1zm9 0h1v1h-1zm-8 1h1v1h-1zm7 0h1v1h-1zm-6 1h6v1h-6z'/%3E%3Cpath fill='%238fd13c' d='M5 2h3v1h-3zm-1 1h5v1h-5zm-1 1h6v1h-6zm9 0h1v1h-1zm-9 1h5v1h-5zm8 0h3v1h-3zm-7 1h3v1h-3zm6 0h4v1h-4zm-5 1h1v1h-1zm5 0h3v1h-3zm0 1h2v1h-2zm-7 1h2v1h-2zm-1 1h4v1h-4zm1 1h4v1h-4zm1 1h3v1h-3zm1 1h1v1h-1z'/%3E%3Cpath fill='%23b9a3e6' d='M8 2h3v1h-3zm1 1h3v1h-3zm0 1h3v1h-3zm-7 1h1v1h-1zm6 0h3v1h-3zm-6 1h2v1h-2zm5 0h3v1h-3zm-5 1h3v1h-3zm4 0h4v1h-4zm-4 1h8v1h-8zm11 0h1v1h-1zm-11 1h1v1h-1zm3 0h6v1h-6zm8 0h1v1h-1zm-7 1h5v1h-5zm6 0h2v1h-2zm-5 1h6v1h-6zm0 1h5v1h-5zm-1 1h5v1h-5z'/%3E%3Cpath fill='%236fb12a' d='M13 7h1v1h-1zm-1 1h1v1h-1zm-1 1h2v1h-2zm0 1h1v1h-1z'/%3E%3C/svg%3E");
+  --icon-printer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23536' d='M3 1h10v1h-10zM3 2h1v1h-1zM12 2h1v1h-1zM3 3h1v1h-1zM12 3h1v1h-1zM1 4h14v1h-14zM0 5h1v1h-1zM15 5h1v1h-1zM0 6h1v1h-1zM15 6h1v1h-1zM0 7h1v1h-1zM15 7h1v1h-1zM0 8h1v1h-1zM15 8h1v1h-1zM0 9h1v1h-1zM15 9h1v1h-1zM0 10h1v1h-1zM3 10h10v1h-10zM15 10h1v1h-1zM0 11h4v1h-4zM12 11h4v1h-4zM3 12h1v1h-1zM12 12h1v1h-1zM3 13h1v1h-1zM12 13h1v1h-1zM3 14h1v1h-1zM12 14h1v1h-1zM3 15h10v1h-10z'/%3E%3Cpath fill='%23fff' d='M4 2h8v1h-8zM4 3h8v1h-8zM4 11h8v1h-8zM4 12h1v1h-1zM11 12h1v1h-1zM4 13h8v1h-8zM4 14h1v1h-1zM9 14h3v1h-3z'/%3E%3Cpath fill='%23f4effc' d='M1 5h14v1h-14z'/%3E%3Cpath fill='%23dcf' d='M1 6h14v1h-14zM1 7h11v1h-11zM14 7h1v1h-1zM1 8h14v1h-14z'/%3E%3Cpath fill='%23b9e' d='M1 9h14v1h-14zM1 10h2v1h-2zM13 10h2v1h-2z'/%3E%3Cpath fill='%23c9e' d='M5 12h6v1h-6zM5 14h4v1h-4z'/%3E%3Cpath fill='%238fd13c' d='M12 7h2v1h-2z'/%3E%3C/svg%3E");
+  --icon-markdown: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23639' d='M2 1h7v1h-7zM2 2h1v1h-1zM8 2h2v1h-2zM2 3h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM2 4h1v1h-1zM8 4h4v1h-4zM2 5h1v1h-1zM11 5h1v1h-1zM2 6h1v1h-1zM11 6h1v1h-1zM2 7h1v1h-1zM11 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1zM2 10h1v1h-1zM2 11h1v1h-1zM2 12h1v1h-1zM2 13h1v1h-1zM2 14h9v1h-9z'/%3E%3Cpath fill='%23fff' d='M3 2h5v1h-5zM3 3h5v1h-5zM9 3h1v1h-1zM3 4h5v1h-5zM3 5h1v1h-1zM10 5h1v1h-1zM3 6h8v1h-8zM3 7h1v1h-1zM10 7h1v1h-1zM3 8h7v1h-7zM3 9h1v1h-1zM3 10h7v1h-7zM3 11h1v1h-1zM3 12h6v1h-6zM3 13h7v1h-7z'/%3E%3Cpath fill='%23c9e' d='M4 5h6v1h-6zM4 7h6v1h-6zM4 9h6v1h-6zM4 11h4v1h-4z'/%3E%3Cpath fill='%233c6a0c' d='M10 8h4v1h-4zM10 9h1v1h-1zM13 9h1v1h-1zM10 10h1v1h-1zM13 10h1v1h-1zM8 11h3v1h-3zM13 11h3v1h-3zM9 12h1v1h-1zM14 12h1v1h-1zM10 13h1v1h-1zM13 13h1v1h-1zM11 14h2v1h-2z'/%3E%3Cpath fill='%238fd13c' d='M12 9h1v1h-1zM12 10h1v1h-1zM12 11h1v1h-1zM11 12h3v1h-3zM11 13h2v1h-2z'/%3E%3Cpath fill='%23c3ec8a' d='M11 9h1v1h-1zM11 10h1v1h-1zM11 11h1v1h-1zM10 12h1v1h-1z'/%3E%3C/svg%3E");
+  --icon-zoom: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23536' d='M4 1h5v1h-5zM2 2h2v1h-2zM9 2h2v1h-2zM2 3h1v1h-1zM11 3h1v1h-1zM1 4h1v1h-1zM12 4h1v1h-1zM1 5h1v1h-1zM12 5h1v1h-1zM1 6h1v1h-1zM12 6h1v1h-1zM1 7h1v1h-1zM12 7h1v1h-1zM1 8h1v1h-1zM12 8h1v1h-1zM2 9h1v1h-1zM11 9h1v1h-1zM2 10h2v1h-2zM9 10h3v1h-3zM4 11h5v1h-5zM10 11h3v1h-3zM9 12h1v1h-1zM12 12h2v1h-2zM10 13h1v1h-1zM13 13h1v1h-1zM11 14h3v1h-3z'/%3E%3Cpath fill='%23c9e' d='M4 2h5v1h-5zM3 3h2v1h-2zM10 3h1v1h-1zM2 4h2v1h-2zM11 4h1v1h-1zM2 5h1v1h-1zM11 5h1v1h-1zM2 6h1v1h-1zM11 6h1v1h-1zM2 7h1v1h-1zM11 7h1v1h-1zM2 8h1v1h-1zM10 8h2v1h-2zM3 9h1v1h-1zM9 9h2v1h-2zM4 10h5v1h-5z'/%3E%3Cpath fill='%23dcf' d='M5 3h5v1h-5zM4 4h2v1h-2zM8 4h3v1h-3zM3 5h2v1h-2zM6 5h5v1h-5zM3 6h8v1h-8zM3 7h8v1h-8zM3 8h7v1h-7zM4 9h5v1h-5z'/%3E%3Cpath fill='%23fff' d='M6 4h2v1h-2zM5 5h1v1h-1z'/%3E%3Cpath fill='%2396c' d='M9 11h1v1h-1zM10 12h2v1h-2zM11 13h2v1h-2z'/%3E%3C/svg%3E");
+  --icon-lights: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 24' shape-rendering='crispEdges'%3E%3Cpath fill='%23002' d='M128 0h32v4h-32z'/%3E%3Cpath fill='%23102' d='M96 0h32v4h-32z'/%3E%3Cpath fill='%23113' d='M128 4h32v4h-32z'/%3E%3Cpath fill='%23213' d='M96 4h32v4h-32z'/%3E%3Cpath fill='%23214' d='M128 8h32v3h-32z'/%3E%3Cpath fill='%23315' d='M128 11h32v3h-32z'/%3E%3Cpath fill='%23325' d='M96 8h32v3h-32z'/%3E%3Cpath fill='%23326' d='M64 0h32v4h-32z'/%3E%3Cpath fill='%2339f' d='M0 0h32v4h-32z'/%3E%3Cpath fill='%23416' d='M128 14h32v10h-32z'/%3E%3Cpath fill='%23436' d='M96 11h32v3h-32z'/%3E%3Cpath fill='%23538' d='M64 4h32v4h-32z'/%3E%3Cpath fill='%2358b' d='M32 0h32v4h-32z'/%3E%3Cpath fill='%235af' d='M0 4h32v4h-32z'/%3E%3Cpath fill='%23647' d='M96 14h32v10h-32z'/%3E%3Cpath fill='%237cf' d='M0 8h32v3h-32z'/%3E%3Cpath fill='%2389b' d='M32 4h32v4h-32z'/%3E%3Cpath fill='%23959' d='M64 8h32v3h-32z'/%3E%3Cpath fill='%239df' d='M0 11h32v3h-32z'/%3E%3Cpath fill='%23b9a' d='M32 8h32v3h-32z'/%3E%3Cpath fill='%23bef' d='M0 14h32v10h-32z'/%3E%3Cpath fill='%23e68' d='M64 11h32v3h-32z'/%3E%3Cpath fill='%23eb9' d='M32 11h32v3h-32z'/%3E%3Cpath fill='%23f94' d='M64 14h32v10h-32z'/%3E%3Cpath fill='%23fa7' d='M32 14h32v10h-32z'/%3E%3Cpath fill='%23669' d='M98 10h1v1h-1z'/%3E%3Cpath fill='%2366c' d='M158 0h1v1h-1zm-1 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%2399c' d='M151 1h1v1h-1zm-41 1h1v1h-1zm12 1h1v1h-1zm17 6h1v1h-1zm6 2h1v1h-1z'/%3E%3Cpath fill='%23ccf' d='M147 6h1v1h-1zm11 3h1v1h-1zm-28 1h1v1h-1z'/%3E%3Cpath fill='%23fff' d='M158 1h1v1h-1zm-16 1h1v1h-1zm12 1h1v1h-1z'/%3E%3Cpath fill='%23776' d='M105 5h1v1h-1zm-1 1h1v3h-1zm1 3h1v1h-1z'/%3E%3Cpath fill='%23998' d='M104 4h3v1h-3zm-1 1h2v1h-2zm-1 1h2v3h-2zm1 3h2v1h-2zm1 1h3v1h-3z'/%3E%3Cpath fill='%23cc9' d='M137 5h1v1h-1zm-1 1h1v3h-1zm1 3h1v1h-1z'/%3E%3Cpath fill='%23ffc' d='M136 4h3v1h-3zm-1 1h2v1h-2zm-1 1h2v3h-2zm1 3h2v1h-2zm1 1h3v1h-3z'/%3E%3Cpath fill='%23f60' d='M79 11h3v1h-3zm-1 1h1v1h-1zm4 0h1v1h-1zm-5 1h1v3h-1zm6 0h1v3h-1zm-5 3h1v1h-1zm4 0h1v1h-1zm-3 1h3v1h-3z'/%3E%3Cpath fill='%23f90' d='M43 6h3v1h-3zm-1 1h1v1h-1zm4 0h1v1h-1zm-5 1h1v3h-1zm6 0h1v3h-1zm-5 3h1v1h-1zm4 0h1v1h-1zm-3 1h3v1h-3z'/%3E%3Cpath fill='%23fc0' d='M9 2h3v1h-3zm-1 1h1v1h-1zm4 0h1v1h-1zm-5 1h1v3h-1zm6 0h1v3h-1zm-5 3h1v1h-1zm4 0h1v1h-1zm-3 1h3v1h-3z'/%3E%3Cpath fill='%23fc3' d='M79 12h3v1h-3zm-1 1h5v3h-5zm1 3h3v1h-3z'/%3E%3Cpath fill='%23fe5' d='M43 7h3v1h-3zm-1 1h5v3h-5zm1 3h3v1h-3z'/%3E%3Cpath fill='%23ff6' d='M9 3h3v1h-3zm-1 1h5v3h-5zm1 3h3v1h-3z'/%3E%3Cpath fill='%23436' d='M115 4h10v1h-10z'/%3E%3Cpath fill='%23647' d='M119 1h2v1h-2zm-2 1h6v1h-6zm-1 1h9v1h-9z'/%3E%3Cpath fill='%23cef' d='M19 4h10v1h-10z'/%3E%3Cpath fill='%23e8a' d='M83 4h10v1h-10z'/%3E%3Cpath fill='%23edb' d='M51 4h10v1h-10z'/%3E%3Cpath fill='%23fbc' d='M87 1h2v1h-2zm-2 1h6v1h-6zm-1 1h9v1h-9z'/%3E%3Cpath fill='%23fed' d='M55 1h2v1h-2zm-2 1h6v1h-6zm-1 1h9v1h-9z'/%3E%3Cpath fill='%23fff' d='M23 1h2v1h-2zm-2 1h6v1h-6zm-1 1h9v1h-9z'/%3E%3Cpath fill='%23102' d='M132 13h7v1h-7zm-2 1h11v1h-11zm-1 1h14v1h-14zm-1 1h17v2h-17zm0 2h14v1h-14zm0 1h11v1h-11zm0 1h6v1h-6z'/%3E%3Cpath fill='%23213' d='M132 12h7v1h-7zm-32 1h7v1h-7zm30 0h2v1h-2zm9 0h2v1h-2zm-41 1h11v1h-11zm31 0h1v1h-1zm12 0h2v1h-2zm-44 1h14v1h-14zm31 0h1v1h-1zm15 0h2v1h-2zm-47 1h17v2h-17zm49 0h1v1h-1zm-49 2h14v1h-14zm0 1h11v1h-11zm0 1h6v1h-6z'/%3E%3Cpath fill='%23324' d='M100 12h7v1h-7zm-2 1h2v1h-2zm9 0h2v1h-2zm-10 1h1v1h-1zm12 0h2v1h-2zm-13 1h1v1h-1zm15 0h2v1h-2zm2 1h1v1h-1z'/%3E%3Cpath fill='%23373' d='M36 13h7v1h-7zm-2 1h11v1h-11zm-1 1h14v1h-14zm-1 1h17v2h-17zm0 2h14v1h-14zm0 1h11v1h-11zm0 1h6v1h-6z'/%3E%3Cpath fill='%23393' d='M4 13h7v1h-7zm-2 1h11v1h-11zm-1 1h14v1h-14zm-1 1h17v2h-17zm0 2h14v1h-14zm0 1h11v1h-11zm0 1h6v1h-6z'/%3E%3Cpath fill='%23423' d='M68 13h7v1h-7zm-2 1h11v1h-11zm-1 1h14v1h-14zm-1 1h17v2h-17zm0 2h14v1h-14zm0 1h11v1h-11zm0 1h6v1h-6z'/%3E%3Cpath fill='%23594' d='M36 12h7v1h-7zm-2 1h2v1h-2zm9 0h2v1h-2zm-10 1h1v1h-1zm12 0h2v1h-2zm-13 1h1v1h-1zm15 0h2v1h-2zm2 1h1v1h-1z'/%3E%3Cpath fill='%235b5' d='M4 12h7v1h-7zm-2 1h2v1h-2zm9 0h2v1h-2zm-10 1h1v1h-1zm12 0h2v1h-2zm-13 1h1v1h-1zm15 0h2v1h-2zm2 1h1v1h-1z'/%3E%3Cpath fill='%23634' d='M68 12h7v1h-7zm-2 1h2v1h-2zm9 0h2v1h-2zm-10 1h1v1h-1zm12 0h2v1h-2zm-13 1h1v1h-1zm15 0h2v1h-2zm2 1h1v1h-1z'/%3E%3Cpath fill='%23010' d='M145 18h15v1h-15zm-3 1h18v1h-18zm-3 1h21v1h-21zm-5 1h26v1h-26zm-6 1h32v2h-32z'/%3E%3Cpath fill='%23112' d='M113 18h15v1h-15zm-3 1h18v1h-18zm-3 1h21v1h-21zm-5 1h26v1h-26zm-6 1h32v2h-32z'/%3E%3Cpath fill='%23121' d='M145 17h15v1h-15zm-3 1h3v1h-3zm-3 1h3v1h-3zm-5 1h5v1h-5zm-6 1h6v1h-6z'/%3E%3Cpath fill='%23223' d='M113 17h15v1h-15zm-3 1h3v1h-3zm-3 1h3v1h-3zm-5 1h5v1h-5zm-6 1h6v1h-6z'/%3E%3Cpath fill='%23232' d='M81 18h15v1h-15zm-3 1h18v1h-18zm-3 1h21v1h-21zm-5 1h26v1h-26zm-6 1h32v2h-32z'/%3E%3Cpath fill='%23353' d='M81 17h15v1h-15zm-3 1h3v1h-3zm-3 1h3v1h-3zm-5 1h5v1h-5zm-6 1h6v1h-6z'/%3E%3Cpath fill='%235a3' d='M49 18h15v1h-15zm-3 1h18v1h-18zm-3 1h21v1h-21zm-5 1h26v1h-26zm-6 1h32v2h-32z'/%3E%3Cpath fill='%236c3' d='M17 18h15v1h-15zm-3 1h18v1h-18zm-3 1h21v1h-21zm-5 1h26v1h-26zm-6 1h32v2h-32z'/%3E%3Cpath fill='%238c5' d='M49 17h15v1h-15zm-3 1h3v1h-3zm-3 1h3v1h-3zm-5 1h5v1h-5zm-6 1h6v1h-6z'/%3E%3Cpath fill='%239e5' d='M17 17h15v1h-15zm-3 1h3v1h-3zm-3 1h3v1h-3zm-5 1h5v1h-5zm-6 1h6v1h-6z'/%3E%3Cpath fill='%23100' d='M154 6h2v3h-2zm1 3h1v1h-1zm-8 3h11v1h-11z'/%3E%3Cpath fill='%23101' d='M154 14h2v3h-2z'/%3E%3Cpath fill='%23113' d='M148 13h9v1h-9z'/%3E%3Cpath fill='%23201' d='M122 6h2v3h-2zm30 1h1v1h-1zm-1 1h3v1h-3zm-28 1h1v1h-1zm27 0h5v1h-5zm-1 1h7v1h-7zm-1 1h9v1h-9zm-33 1h11v1h-11z'/%3E%3Cpath fill='%23212' d='M122 14h2v3h-2z'/%3E%3Cpath fill='%23224' d='M148 14h1v2h-1zm3 0h3v2h-3zm5 0h1v3h-1zm-8 2h6v1h-6z'/%3E%3Cpath fill='%23312' d='M120 7h1v1h-1zm-1 1h3v1h-3zm-1 1h5v1h-5zm-1 1h7v1h-7zm-1 1h9v1h-9z'/%3E%3Cpath fill='%23324' d='M116 13h9v1h-9z'/%3E%3Cpath fill='%2339c' d='M21 14h2v2h-2z'/%3E%3Cpath fill='%23435' d='M116 14h1v2h-1zm3 0h3v2h-3zm5 0h1v3h-1zm-8 2h6v1h-6z'/%3E%3Cpath fill='%23511' d='M90 6h2v3h-2zm1 3h1v1h-1zm-8 3h11v1h-11z'/%3E%3Cpath fill='%23532' d='M90 14h2v3h-2z'/%3E%3Cpath fill='%2369c' d='M53 14h2v2h-2z'/%3E%3Cpath fill='%23822' d='M58 6h2v3h-2zm30 1h1v1h-1zm-1 1h3v1h-3zm-28 1h1v1h-1zm27 0h5v1h-5zm-1 1h7v1h-7zm-1 1h9v1h-9zm-33 1h11v1h-11z'/%3E%3Cpath fill='%23853' d='M58 14h2v3h-2z'/%3E%3Cpath fill='%23922' d='M26 6h2v3h-2zm1 3h1v1h-1zm-8 3h11v1h-11z'/%3E%3Cpath fill='%23954' d='M84 13h9v1h-9z'/%3E%3Cpath fill='%23963' d='M26 14h2v3h-2z'/%3E%3Cpath fill='%23b33' d='M56 7h1v1h-1zm-1 1h3v1h-3zm-1 1h5v1h-5zm-1 1h7v1h-7zm-1 1h9v1h-9z'/%3E%3Cpath fill='%23c33' d='M24 7h1v1h-1zm-1 1h3v1h-3zm-1 1h5v1h-5zm-1 1h7v1h-7zm-1 1h9v1h-9z'/%3E%3Cpath fill='%23c87' d='M84 14h1v2h-1zm3 0h3v2h-3zm5 0h1v3h-1zm-8 2h6v1h-6z'/%3E%3Cpath fill='%23ca8' d='M52 13h9v1h-9z'/%3E%3Cpath fill='%23cc9' d='M20 13h9v1h-9z'/%3E%3Cpath fill='%23fc3' d='M85 14h2v2h-2zm32 0h2v2h-2zm32 0h2v2h-2z'/%3E%3Cpath fill='%23fdb' d='M52 14h1v2h-1zm3 0h3v2h-3zm5 0h1v3h-1zm-8 2h6v1h-6z'/%3E%3Cpath fill='%23ffc' d='M20 14h1v2h-1zm3 0h3v2h-3zm5 0h1v3h-1zm-8 2h6v1h-6z'/%3E%3C/svg%3E");
+  --icon-about: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23536' d='M5 1h6v1h-6zm-1 1h1v1h-1zm7 0h1v1h-1zm-8 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-8 1h1v1h-1zm7 0h1v1h-1zm-6 1h2v1h-2zm4 0h2v1h-2zm-6 1h3v1h-3zm7 0h3v1h-3zm-8 1h1v1h-1zm11 0h1v1h-1zm-12 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h14v1h-14z'/%3E%3Cpath fill='%23863' d='M5 2h6v1h-6zm-1 1h8v1h-8zm0 1h1v1h-1zm7 0h1v1h-1z'/%3E%3Cpath fill='%23fdb' d='M5 4h6v1h-6zm-1 1h8v1h-8zm0 1h8v1h-8zm0 1h8v1h-8zm1 1h6v1h-6zm2 1h2v1h-2zm0 1h2v1h-2z'/%3E%3Cpath fill='%2374b6ee' d='M6 10h1v1h-1zm3 0h1v1h-1zm-6 1h4v1h-4zm6 0h4v1h-4zm-7 1h5v1h-5zm7 0h5v1h-5zm-7 1h12v1h-12z'/%3E%3Cpath fill='%234f93d0' d='M2 14h12v1h-12z'/%3E%3Cpath fill='%23fff' d='M7 11h2v1h-2zm0 1h2v1h-2z'/%3E%3C/svg%3E");
+  --icon-mail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23536' d='M0 2h16v1h-16zm0 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h1v1h-1zm15 0h1v1h-1zm-15 1h16v1h-16z'/%3E%3Cpath fill='%23fff' d='M3 3h10v1h-10zm-2 1h1v1h-1zm3 0h8v1h-8zm10 0h1v1h-1zm-13 1h2v1h-2zm4 0h6v1h-6zm8 0h2v1h-2zm-12 1h3v1h-3zm5 0h4v1h-4zm6 0h3v1h-3zm-11 1h4v1h-4zm6 0h2v1h-2zm4 0h4v1h-4zm-10 1h5v1h-5zm9 0h5v1h-5zm-9 1h14v1h-14zm0 1h14v1h-14z'/%3E%3Cpath fill='%23b9a3e6' d='M1 3h2v1h-2zm12 0h2v1h-2zm-11 1h2v1h-2zm10 0h2v1h-2zm-9 1h2v1h-2zm8 0h2v1h-2zm-7 1h2v1h-2zm6 0h2v1h-2zm-5 1h2v1h-2zm4 0h2v1h-2zm-3 1h4v1h-4z'/%3E%3Cpath fill='%23dcf' d='M1 11h14v1h-14z'/%3E%3C/svg%3E");
+  --icon-bookmark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23536' d='M3 1h10v1h-10zm0 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm9 0h1v1h-1zm-9 1h1v1h-1zm4 0h2v1h-2zm5 0h1v1h-1zm-9 1h1v1h-1zm3 0h1v1h-1zm3 0h1v1h-1zm3 0h1v1h-1zm-9 1h1v1h-1zm2 0h1v1h-1zm5 0h1v1h-1zm2 0h1v1h-1zm-9 1h2v1h-2zm8 0h2v1h-2z'/%3E%3Cpath fill='%23ffdcea' d='M4 2h3v1h-3zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1z'/%3E%3Cpath fill='%23f590b8' d='M7 2h4v1h-4zm-2 1h6v1h-6zm0 1h6v1h-6zm0 1h6v1h-6zm0 1h6v1h-6zm0 1h6v1h-6zm0 1h6v1h-6zm0 1h6v1h-6zm0 1h6v1h-6zm0 1h6v1h-6zm0 1h2v1h-2zm4 0h2v1h-2zm-4 1h1v1h-1zm5 0h1v1h-1z'/%3E%3Cpath fill='%23d6608f' d='M11 2h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1z'/%3E%3C/svg%3E");
+  --icon-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23c70' d='M7 0h1v1h-1zm-1 1h1v1h-1zm2 0h1v1h-1zm-2 1h1v1h-1zm2 0h1v1h-1zm-3 1h1v1h-1zm4 0h1v1h-1zm-9 1h6v1h-6zm9 0h6v1h-6zm-8 1h1v1h-1zm12 0h1v1h-1zm-11 1h1v1h-1zm10 0h1v1h-1zm-9 1h1v1h-1zm8 0h1v1h-1zm-7 1h1v1h-1zm6 0h1v1h-1zm-6 1h1v1h-1zm6 0h1v1h-1zm-7 1h1v1h-1zm8 0h1v1h-1zm-8 1h1v1h-1zm4 0h1v1h-1zm4 0h1v1h-1zm-9 1h1v1h-1zm3 0h2v1h-2zm3 0h2v1h-2zm4 0h1v1h-1zm-10 1h1v1h-1zm2 0h2v1h-2zm5 0h2v1h-2zm3 0h1v1h-1zm-11 1h3v1h-3zm10 0h3v1h-3z'/%3E%3Cpath fill='%23ffe680' d='M7 1h1v1h-1zm0 1h1v1h-1zm-1 1h3v1h-3zm0 1h3v1h-3zm-4 1h11v1h-11zm1 1h2v1h-2zm7 0h2v1h-2z'/%3E%3Cpath fill='%23fc3' d='M5 6h5v1h-5zm-1 1h7v1h-7zm1 1h5v1h-5zm0 1h5v1h-5zm-1 1h7v1h-7zm0 1h3v1h-3zm4 0h3v1h-3zm-5 1h2v1h-2zm7 0h2v1h-2zm-7 1h1v1h-1zm8 0h1v1h-1z'/%3E%3C/svg%3E");
+  --icon-chip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23213' d='M2 3h12v1h-12zm0 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-11 1h12v1h-12z'/%3E%3Cpath fill='%23748' d='M3 4h10v1h-10zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1z'/%3E%3Cpath fill='%23536' d='M5 5h8v1h-8zm-1 1h9v1h-9zm0 1h9v1h-9zm0 1h9v1h-9zm0 1h9v1h-9zm0 1h9v1h-9zm0 1h9v1h-9z'/%3E%3Cpath fill='%23dcf' d='M4 5h1v1h-1z'/%3E%3Cpath fill='%23fc5' d='M4 1h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm2 0h1v1h-1zm-7 1h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm2 0h1v1h-1zm-11 2h2v1h-2zm14 0h2v1h-2zm-14 2h2v1h-2zm14 0h2v1h-2zm-14 3h2v1h-2zm14 0h2v1h-2zm-14 2h2v1h-2zm14 0h2v1h-2zm-10 2h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm2 0h1v1h-1zm-7 1h1v1h-1zm2 0h1v1h-1zm3 0h1v1h-1zm2 0h1v1h-1z'/%3E%3C/svg%3E");
+  --icon-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%233c6a0c' d='M8 2h1v1h-1zm0 1h2v1h-2zm0 1h1v1h-1zm2 0h1v1h-1zm-9 1h8v1h-8zm10 0h1v1h-1zm-10 1h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm12 0h1v1h-1zm-12 1h1v1h-1zm12 0h1v1h-1zm-12 1h1v1h-1zm11 0h1v1h-1zm-11 1h8v1h-8zm10 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-2 1h2v1h-2zm0 1h1v1h-1z'/%3E%3Cpath fill='%23c3ec8a' d='M9 4h1v1h-1zm0 1h2v1h-2zm-7 1h10v1h-10z'/%3E%3Cpath fill='%238fd13c' d='M2 7h11v1h-11zm0 1h11v1h-11z'/%3E%3Cpath fill='%236fb12a' d='M2 9h10v1h-10zm7 1h2v1h-2zm0 1h1v1h-1z'/%3E%3C/svg%3E");
+  --icon-list: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23536' d='M1 1h14v1h-14zm0 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h14v1h-14z'/%3E%3Cpath fill='%23fff' d='M2 2h12v1h-12zm0 1h1v1h-1zm3 0h1v1h-1zm7 0h2v1h-2zm-10 1h1v1h-1zm3 0h9v1h-9zm-3 1h12v1h-12zm0 1h1v1h-1zm3 0h1v1h-1zm8 0h1v1h-1zm-11 1h1v1h-1zm3 0h9v1h-9zm-3 1h12v1h-12zm0 1h1v1h-1zm3 0h1v1h-1zm6 0h3v1h-3zm-9 1h1v1h-1zm3 0h9v1h-9zm-3 1h12v1h-12zm0 1h1v1h-1zm3 0h1v1h-1zm7 0h2v1h-2zm-10 1h1v1h-1zm3 0h9v1h-9zm-3 1h12v1h-12z'/%3E%3Cpath fill='%23b9a3e6' d='M6 3h6v1h-6zm0 3h7v1h-7zm0 3h5v1h-5zm0 3h6v1h-6z'/%3E%3Cpath fill='%238fd13c' d='M3 3h2v1h-2zm0 1h2v1h-2z'/%3E%3Cpath fill='%2374b6ee' d='M3 6h2v1h-2zm0 1h2v1h-2z'/%3E%3Cpath fill='%23f590b8' d='M3 9h2v1h-2zm0 1h2v1h-2z'/%3E%3Cpath fill='%23fc5' d='M3 12h2v1h-2zm0 1h2v1h-2z'/%3E%3C/svg%3E");
+  --icon-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23536' d='M5 1h6v1h-6zm-2 1h2v1h-2zm8 0h2v1h-2zm-9 1h2v1h-2zm10 0h2v1h-2zm-10 1h1v1h-1zm11 0h1v1h-1zm-12 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-13 1h1v1h-1zm13 0h1v1h-1zm-12 1h1v1h-1zm11 0h1v1h-1zm-11 1h2v1h-2zm10 0h2v1h-2zm-9 1h2v1h-2zm8 0h2v1h-2zm-6 1h6v1h-6z'/%3E%3Cpath fill='%23fff' d='M5 2h2v1h-2zm4 0h2v1h-2zm-5 1h3v1h-3zm4 0h4v1h-4zm-5 1h4v1h-4zm5 0h4v1h-4zm-6 1h5v1h-5zm6 0h5v1h-5zm-6 1h5v1h-5zm6 0h5v1h-5zm-5 1h4v1h-4zm5 0h5v1h-5zm-5 1h4v1h-4zm8 0h2v1h-2zm-9 1h11v1h-11zm0 1h11v1h-11zm1 1h9v1h-9zm2 1h6v1h-6z'/%3E%3Cpath fill='%23dcf' d='M12 4h1v1h-1zm1 1h1v1h-1zm0 1h1v1h-1zm0 3h1v1h-1zm0 1h1v1h-1zm-1 1h1v1h-1zm-8 1h1v1h-1zm7 0h1v1h-1zm-6 1h2v1h-2zm4 0h2v1h-2z'/%3E%3Cpath fill='%23306' d='M7 3h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h1v1h-1zm0 1h4v1h-4z'/%3E%3Cpath fill='%23b9a3e6' d='M7 2h2v1h-2zm-5 5h1v1h-1zm11 0h1v1h-1zm-11 1h1v1h-1zm11 0h1v1h-1zm-6 5h2v1h-2z'/%3E%3C/svg%3E");
+}
+
+
+/* Marbles */
+
+.marbles {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+
+.marbles i {
+  --u: max(100cqw / 1600, 100cqh / 840);
+  position: absolute;
+  top: calc(50% - 420 * var(--u));
+  left: calc(50% - 800 * var(--u));
+  width: 1em;
+  height: 1em;
+  font-size: calc(39 * var(--u));
+  background: 0 0 / 8em 1em no-repeat;
+  mask-image: var(--dither, none);         /* set while a post dissolves them in */
+  mask-size: calc(4em / var(--art, 13));   /* four of the picture's pixels */
+}
+
+@media (orientation: portrait) {
+  .marbles {
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: 100vh;
+    height: 100vw;
+    translate: -50% -50%;
+    rotate: 90deg;
+  }
+
+  .marbles i {
+    rotate: -90deg;
+  }
+}
+
+.marbles .red {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 13' shape-rendering='crispEdges'%3E%3Cg id='b'%3E%3Cpath fill='%23639' d='M4 0h4v1h-4zm-2 1h2v1h-2zm-1 1h1v2h-1zm10 1h1v1h-1zm-11 1h1v4h-1zm12 2h1v1h-1zm0 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-7 1h1v1h-1zm6 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1z'/%3E%3Cpath fill='%23fff' d='M4 1h2v1h-2zm-2 1h3v1h-3zm0 1h2v1h-2zm-1 1h2v1h-2zm0 1h1v1h-1zm8 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23dcf' d='M6 1h2v6h-2zm-1 1h1v7h-1zm3 0h2v3h-2zm-4 1h1v7h-1zm-1 1h1v6h-1zm-1 1h1v5h-1zm6 0h1v1h-1zm2 0h1v1h-1zm-9 1h1v2h-1zm8 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23306' d='M8 1h2v1h-2zm2 1h1v2h-1zm1 2h1v4h-1zm-10 4h1v2h-1zm9 0h1v2h-1zm-8 2h2v1h-2zm6 0h2v1h-2zm-4 1h4v1h-4z'/%3E%3Cpath fill='%2396c' d='M10 4h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm2 0h1v2h-1zm-3 1h1v1h-1zm-1 1h1v1h-1zm3 0h1v2h-1zm-4 1h1v1h-1zm3 0h1v1h-1zm-4 1h1v1h-1zm2 0h2v1h-2z'/%3E%3C/g%3E%3Cuse href='%23b' x='13'/%3E%3Cuse href='%23b' x='26'/%3E%3Cuse href='%23b' x='39'/%3E%3Cuse href='%23b' x='52'/%3E%3Cuse href='%23b' x='65'/%3E%3Cuse href='%23b' x='78'/%3E%3Cuse href='%23b' x='91'/%3E%3Cpath fill='%23900' d='M5 2h2v1h-2zm40 0h1v1h-1zm25 0h1v1h-1zm15 0h1v2h-1zm-65 1h2v1h-2zm10 0h1v1h-1zm39 0h1v1h-1zm-15 1h2v1h-2zm6 0h2v1h-2zm34 0h1v1h-1zm5 0h1v1h-1zm-64 1h1v2h-1zm65 0h1v1h-1zm-59 1h1v1h-1zm33 0h1v1h-1zm6 0h1v1h-1zm-78 1h2v1h-2zm6 0h2v1h-2zm34 0h1v1h-1zm5 0h1v2h-1zm-27 1h1v1h-1zm10 0h1v2h-1zm38 0h2v1h-2zm17 0h1v2h-1zm-66 1h1v1h-1zm38 0h2v1h-2zm39 0h1v1h-1z'/%3E%3Cpath fill='%23f30' d='M5 3h2v1h-2zm39 0h2v2h-2zm26 0h1v2h-1zm14 0h1v2h-1zm-79 1h1v1h-1zm14 0h2v1h-2zm11 0h2v1h-2zm28 0h2v1h-2zm11 0h1v1h-1zm26 0h1v2h-1zm3 0h1v2h-1zm-82 1h2v2h-2zm14 0h1v1h-1zm3 0h2v1h-2zm22 0h2v1h-2zm4 0h1v1h-1zm13 0h2v2h-2zm9 0h1v2h-1zm18 0h1v1h-1zm-95 1h1v2h-1zm3 0h2v1h-2zm27 0h1v1h-1zm8 0h2v1h-2zm4 0h1v2h-1zm36 0h1v1h-1zm3 0h1v2h-1zm-80 1h1v1h-1zm14 0h2v1h-2zm12 0h1v2h-1zm12 0h1v1h-1zm15 0h1v2h-1zm11 0h2v1h-2zm15 0h1v1h-1zm12 0h2v2h-2zm-77 1h1v1h-1zm38 0h1v1h-1z'/%3E%3Cpath fill='%23ff0' d='M5 5h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2z'/%3E%3Cg id='h'%3E%3Cpath fill='%23fff' d='M3 2h2v1h-2zm-1 1h2v1h-2zm0 2h1v1h-1z'/%3E%3C/g%3E%3Cuse href='%23h' x='13'/%3E%3Cuse href='%23h' x='26'/%3E%3Cuse href='%23h' x='39'/%3E%3Cuse href='%23h' x='52'/%3E%3Cuse href='%23h' x='65'/%3E%3Cuse href='%23h' x='78'/%3E%3Cuse href='%23h' x='91'/%3E%3C/svg%3E");
+}
+
+.marbles .blue {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 13' shape-rendering='crispEdges'%3E%3Cg id='b'%3E%3Cpath fill='%23639' d='M4 0h4v1h-4zm-2 1h2v1h-2zm-1 1h1v2h-1zm10 1h1v1h-1zm-11 1h1v4h-1zm12 2h1v1h-1zm0 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-7 1h1v1h-1zm6 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1z'/%3E%3Cpath fill='%23fff' d='M4 1h2v1h-2zm-2 1h3v1h-3zm0 1h2v1h-2zm-1 1h2v1h-2zm0 1h1v1h-1zm8 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23dcf' d='M6 1h2v6h-2zm-1 1h1v7h-1zm3 0h2v3h-2zm-4 1h1v7h-1zm-1 1h1v6h-1zm-1 1h1v5h-1zm6 0h1v1h-1zm2 0h1v1h-1zm-9 1h1v2h-1zm8 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23306' d='M8 1h2v1h-2zm2 1h1v2h-1zm1 2h1v4h-1zm-10 4h1v2h-1zm9 0h1v2h-1zm-8 2h2v1h-2zm6 0h2v1h-2zm-4 1h4v1h-4z'/%3E%3Cpath fill='%2396c' d='M10 4h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm2 0h1v2h-1zm-3 1h1v1h-1zm-1 1h1v1h-1zm3 0h1v2h-1zm-4 1h1v1h-1zm3 0h1v1h-1zm-4 1h1v1h-1zm2 0h2v1h-2z'/%3E%3C/g%3E%3Cuse href='%23b' x='13'/%3E%3Cuse href='%23b' x='26'/%3E%3Cuse href='%23b' x='39'/%3E%3Cuse href='%23b' x='52'/%3E%3Cuse href='%23b' x='65'/%3E%3Cuse href='%23b' x='78'/%3E%3Cuse href='%23b' x='91'/%3E%3Cpath fill='%23036' d='M6 2h2v1h-2zm12 0h2v1h-2zm40 0h2v1h-2zm12 0h2v1h-2zm-63 1h1v1h-1zm23 0h1v1h-1zm16 0h2v1h-2zm13 0h1v1h-1zm23 0h1v1h-1zm16 0h2v1h-2zm-96 1h2v1h-2zm32 0h2v1h-2zm8 0h1v1h-1zm12 0h2v1h-2zm32 0h2v1h-2zm8 0h1v1h-1zm-72 1h1v2h-1zm52 0h1v2h-1zm-65 1h1v2h-1zm6 0h1v1h-1zm46 0h1v2h-1zm6 0h1v1h-1zm-59 1h1v1h-1zm20 0h2v1h-2zm19 0h1v2h-1zm13 0h1v1h-1zm20 0h2v1h-2zm19 0h1v2h-1zm-95 1h1v2h-1zm29 0h1v2h-1zm9 0h2v1h-2zm14 0h1v2h-1zm29 0h1v2h-1zm9 0h2v1h-2zm-89 1h1v1h-1zm13 0h2v1h-2zm39 0h1v1h-1zm13 0h2v1h-2z'/%3E%3Cpath fill='%2309f' d='M6 3h1v2h-1zm12 0h2v1h-2zm13 0h1v2h-1zm27 0h1v2h-1zm12 0h2v1h-2zm13 0h1v2h-1zm-78 1h1v1h-1zm13 0h1v1h-1zm12 0h1v1h-1zm3 0h1v2h-1zm10 0h1v2h-1zm2 0h2v1h-2zm12 0h1v1h-1zm13 0h1v1h-1zm12 0h1v1h-1zm3 0h1v2h-1zm10 0h1v2h-1zm2 0h2v1h-2zm-94 1h2v1h-2zm4 0h1v2h-1zm9 0h1v2h-1zm4 0h2v1h-2zm14 0h1v1h-1zm21 0h2v1h-2zm4 0h1v2h-1zm9 0h1v2h-1zm4 0h2v1h-2zm14 0h1v1h-1zm-82 1h1v1h-1zm4 0h1v1h-1zm9 0h1v1h-1zm4 0h1v1h-1zm8 0h2v1h-2zm17 0h1v2h-1zm10 0h1v1h-1zm4 0h1v1h-1zm9 0h1v1h-1zm4 0h1v1h-1zm8 0h2v1h-2zm17 0h1v2h-1zm-93 1h2v1h-2zm14 0h1v2h-1zm11 0h1v1h-1zm2 0h2v1h-2zm11 0h2v1h-2zm14 0h2v1h-2zm14 0h1v2h-1zm11 0h1v1h-1zm2 0h2v1h-2zm11 0h2v1h-2zm-90 1h1v1h-1zm13 0h1v1h-1zm14 0h1v1h-1zm25 0h1v1h-1zm13 0h1v1h-1zm14 0h1v1h-1z'/%3E%3Cpath fill='%239ff' d='M5 5h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2z'/%3E%3Cg id='h'%3E%3Cpath fill='%23fff' d='M3 2h2v1h-2zm-1 1h2v1h-2zm0 2h1v1h-1z'/%3E%3C/g%3E%3Cuse href='%23h' x='13'/%3E%3Cuse href='%23h' x='26'/%3E%3Cuse href='%23h' x='39'/%3E%3Cuse href='%23h' x='52'/%3E%3Cuse href='%23h' x='65'/%3E%3Cuse href='%23h' x='78'/%3E%3Cuse href='%23h' x='91'/%3E%3C/svg%3E");
+}
+
+.marbles .green {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 13' shape-rendering='crispEdges'%3E%3Cg id='b'%3E%3Cpath fill='%23639' d='M4 0h4v1h-4zm-2 1h2v1h-2zm-1 1h1v2h-1zm10 1h1v1h-1zm-11 1h1v4h-1zm12 2h1v1h-1zm0 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-7 1h1v1h-1zm6 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1z'/%3E%3Cpath fill='%23fff' d='M4 1h2v1h-2zm-2 1h3v1h-3zm0 1h2v1h-2zm-1 1h2v1h-2zm0 1h1v1h-1zm8 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23dcf' d='M6 1h2v6h-2zm-1 1h1v7h-1zm3 0h2v3h-2zm-4 1h1v7h-1zm-1 1h1v6h-1zm-1 1h1v5h-1zm6 0h1v1h-1zm2 0h1v1h-1zm-9 1h1v2h-1zm8 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23306' d='M8 1h2v1h-2zm2 1h1v2h-1zm1 2h1v4h-1zm-10 4h1v2h-1zm9 0h1v2h-1zm-8 2h2v1h-2zm6 0h2v1h-2zm-4 1h4v1h-4z'/%3E%3Cpath fill='%2396c' d='M10 4h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm2 0h1v2h-1zm-3 1h1v1h-1zm-1 1h1v1h-1zm3 0h1v2h-1zm-4 1h1v1h-1zm3 0h1v1h-1zm-4 1h1v1h-1zm2 0h2v1h-2z'/%3E%3C/g%3E%3Cuse href='%23b' x='13'/%3E%3Cuse href='%23b' x='26'/%3E%3Cuse href='%23b' x='39'/%3E%3Cuse href='%23b' x='52'/%3E%3Cuse href='%23b' x='65'/%3E%3Cuse href='%23b' x='78'/%3E%3Cuse href='%23b' x='91'/%3E%3Cpath fill='%23063' d='M5 2h2v1h-2zm40 0h1v1h-1zm25 0h1v1h-1zm15 0h1v2h-1zm-65 1h2v1h-2zm10 0h1v1h-1zm39 0h1v1h-1zm-15 1h2v1h-2zm6 0h2v1h-2zm34 0h1v1h-1zm5 0h1v1h-1zm-64 1h1v2h-1zm65 0h1v1h-1zm-59 1h1v1h-1zm33 0h1v1h-1zm6 0h1v1h-1zm-78 1h2v1h-2zm6 0h2v1h-2zm34 0h1v1h-1zm5 0h1v2h-1zm-27 1h1v1h-1zm10 0h1v2h-1zm38 0h2v1h-2zm17 0h1v2h-1zm-66 1h1v1h-1zm38 0h2v1h-2zm39 0h1v1h-1z'/%3E%3Cpath fill='%233c3' d='M5 3h2v1h-2zm39 0h2v2h-2zm26 0h1v2h-1zm14 0h1v2h-1zm-79 1h1v1h-1zm14 0h2v1h-2zm11 0h2v1h-2zm28 0h2v1h-2zm11 0h1v1h-1zm26 0h1v2h-1zm3 0h1v2h-1zm-82 1h2v2h-2zm14 0h1v1h-1zm3 0h2v1h-2zm22 0h2v1h-2zm4 0h1v1h-1zm13 0h2v2h-2zm9 0h1v2h-1zm18 0h1v1h-1zm-95 1h1v2h-1zm3 0h2v1h-2zm27 0h1v1h-1zm8 0h2v1h-2zm4 0h1v2h-1zm36 0h1v1h-1zm3 0h1v2h-1zm-80 1h1v1h-1zm14 0h2v1h-2zm12 0h1v2h-1zm12 0h1v1h-1zm15 0h1v2h-1zm11 0h2v1h-2zm15 0h1v1h-1zm12 0h2v2h-2zm-77 1h1v1h-1zm38 0h1v1h-1z'/%3E%3Cpath fill='%23cf6' d='M5 5h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2z'/%3E%3Cg id='h'%3E%3Cpath fill='%23fff' d='M3 2h2v1h-2zm-1 1h2v1h-2zm0 2h1v1h-1z'/%3E%3C/g%3E%3Cuse href='%23h' x='13'/%3E%3Cuse href='%23h' x='26'/%3E%3Cuse href='%23h' x='39'/%3E%3Cuse href='%23h' x='52'/%3E%3Cuse href='%23h' x='65'/%3E%3Cuse href='%23h' x='78'/%3E%3Cuse href='%23h' x='91'/%3E%3C/svg%3E");
+}
+
+.marbles .yellow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 13' shape-rendering='crispEdges'%3E%3Cg id='b'%3E%3Cpath fill='%23639' d='M4 0h4v1h-4zm-2 1h2v1h-2zm-1 1h1v2h-1zm10 1h1v1h-1zm-11 1h1v4h-1zm12 2h1v1h-1zm0 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-7 1h1v1h-1zm6 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1z'/%3E%3Cpath fill='%23fff' d='M4 1h2v1h-2zm-2 1h3v1h-3zm0 1h2v1h-2zm-1 1h2v1h-2zm0 1h1v1h-1zm8 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23dcf' d='M6 1h2v6h-2zm-1 1h1v7h-1zm3 0h2v3h-2zm-4 1h1v7h-1zm-1 1h1v6h-1zm-1 1h1v5h-1zm6 0h1v1h-1zm2 0h1v1h-1zm-9 1h1v2h-1zm8 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23306' d='M8 1h2v1h-2zm2 1h1v2h-1zm1 2h1v4h-1zm-10 4h1v2h-1zm9 0h1v2h-1zm-8 2h2v1h-2zm6 0h2v1h-2zm-4 1h4v1h-4z'/%3E%3Cpath fill='%2396c' d='M10 4h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm2 0h1v2h-1zm-3 1h1v1h-1zm-1 1h1v1h-1zm3 0h1v2h-1zm-4 1h1v1h-1zm3 0h1v1h-1zm-4 1h1v1h-1zm2 0h2v1h-2z'/%3E%3C/g%3E%3Cuse href='%23b' x='13'/%3E%3Cuse href='%23b' x='26'/%3E%3Cuse href='%23b' x='39'/%3E%3Cuse href='%23b' x='52'/%3E%3Cuse href='%23b' x='65'/%3E%3Cuse href='%23b' x='78'/%3E%3Cuse href='%23b' x='91'/%3E%3Cpath fill='%23c60' d='M6 2h2v1h-2zm12 0h2v1h-2zm40 0h2v1h-2zm12 0h2v1h-2zm-63 1h1v1h-1zm23 0h1v1h-1zm16 0h2v1h-2zm13 0h1v1h-1zm23 0h1v1h-1zm16 0h2v1h-2zm-96 1h2v1h-2zm32 0h2v1h-2zm8 0h1v1h-1zm12 0h2v1h-2zm32 0h2v1h-2zm8 0h1v1h-1zm-72 1h1v2h-1zm52 0h1v2h-1zm-65 1h1v2h-1zm6 0h1v1h-1zm46 0h1v2h-1zm6 0h1v1h-1zm-59 1h1v1h-1zm20 0h2v1h-2zm19 0h1v2h-1zm13 0h1v1h-1zm20 0h2v1h-2zm19 0h1v2h-1zm-95 1h1v2h-1zm29 0h1v2h-1zm9 0h2v1h-2zm14 0h1v2h-1zm29 0h1v2h-1zm9 0h2v1h-2zm-89 1h1v1h-1zm13 0h2v1h-2zm39 0h1v1h-1zm13 0h2v1h-2z'/%3E%3Cpath fill='%23fc0' d='M6 3h1v2h-1zm12 0h2v1h-2zm13 0h1v2h-1zm27 0h1v2h-1zm12 0h2v1h-2zm13 0h1v2h-1zm-78 1h1v1h-1zm13 0h1v1h-1zm12 0h1v1h-1zm3 0h1v2h-1zm10 0h1v2h-1zm2 0h2v1h-2zm12 0h1v1h-1zm13 0h1v1h-1zm12 0h1v1h-1zm3 0h1v2h-1zm10 0h1v2h-1zm2 0h2v1h-2zm-94 1h2v1h-2zm4 0h1v2h-1zm9 0h1v2h-1zm4 0h2v1h-2zm14 0h1v1h-1zm21 0h2v1h-2zm4 0h1v2h-1zm9 0h1v2h-1zm4 0h2v1h-2zm14 0h1v1h-1zm-82 1h1v1h-1zm4 0h1v1h-1zm9 0h1v1h-1zm4 0h1v1h-1zm8 0h2v1h-2zm17 0h1v2h-1zm10 0h1v1h-1zm4 0h1v1h-1zm9 0h1v1h-1zm4 0h1v1h-1zm8 0h2v1h-2zm17 0h1v2h-1zm-93 1h2v1h-2zm14 0h1v2h-1zm11 0h1v1h-1zm2 0h2v1h-2zm11 0h2v1h-2zm14 0h2v1h-2zm14 0h1v2h-1zm11 0h1v1h-1zm2 0h2v1h-2zm11 0h2v1h-2zm-90 1h1v1h-1zm13 0h1v1h-1zm14 0h1v1h-1zm25 0h1v1h-1zm13 0h1v1h-1zm14 0h1v1h-1z'/%3E%3Cpath fill='%23fff' d='M5 5h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2zm13 0h2v2h-2z'/%3E%3Cg id='h'%3E%3Cpath fill='%23fff' d='M3 2h2v1h-2zm-1 1h2v1h-2zm0 2h1v1h-1z'/%3E%3C/g%3E%3Cuse href='%23h' x='13'/%3E%3Cuse href='%23h' x='26'/%3E%3Cuse href='%23h' x='39'/%3E%3Cuse href='%23h' x='52'/%3E%3Cuse href='%23h' x='65'/%3E%3Cuse href='%23h' x='78'/%3E%3Cuse href='%23h' x='91'/%3E%3C/svg%3E");
+}
+
+.marbles .aqua {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 13' shape-rendering='crispEdges'%3E%3Cg id='b'%3E%3Cpath fill='%23069' d='M4 0h4v1h-4zm-2 1h2v1h-2zm-1 1h1v2h-1zm-1 2h1v4h-1z'/%3E%3Cpath fill='%23cff' d='M4 1h2v1h-2zm-2 1h3v1h-3zm0 1h2v1h-2zm-1 1h2v1h-2zm0 1h1v1h-1zm8 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%236cc' d='M6 1h2v6h-2zm-1 1h1v7h-1zm3 0h2v3h-2zm-4 1h1v7h-1zm-1 1h1v6h-1zm-1 1h1v5h-1zm6 0h1v1h-1zm2 0h1v1h-1zm-9 1h1v2h-1zm8 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23036' d='M8 1h2v1h-2zm2 1h1v2h-1zm1 2h1v4h-1zm-10 4h1v2h-1zm9 0h1v2h-1zm-8 2h2v1h-2zm6 0h2v1h-2zm-4 1h4v1h-4z'/%3E%3Cpath fill='%23639' d='M11 3h1v1h-1zm1 3h1v1h-1zm0 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-7 1h1v1h-1zm6 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1z'/%3E%3Cpath fill='%23399' d='M10 4h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm2 0h1v2h-1zm-3 1h1v1h-1zm-1 1h1v1h-1zm3 0h1v2h-1zm-4 1h1v1h-1zm3 0h1v1h-1zm-4 1h1v1h-1zm2 0h2v1h-2z'/%3E%3C/g%3E%3Cuse href='%23b' x='13'/%3E%3Cuse href='%23b' x='26'/%3E%3Cuse href='%23b' x='39'/%3E%3Cuse href='%23b' x='52'/%3E%3Cuse href='%23b' x='65'/%3E%3Cuse href='%23b' x='78'/%3E%3Cuse href='%23b' x='91'/%3E%3Cpath fill='%23fff' d='M18 2h1v1h-1zm16 1h1v1h-1zm35 0h1v1h-1zm16 0h1v1h-1zm-54 1h1v1h-1zm14 0h1v1h-1zm10 0h1v1h-1zm44 0h1v1h-1zm-82 1h1v1h-1zm31 0h1v1h-1zm11 0h1v1h-1zm-55 1h1v1h-1zm68 0h1v1h-1zm21 0h1v1h-1zm-85 1h1v1h-1zm34 0h1v1h-1zm42 0h1v1h-1zm12 0h1v1h-1zm-76 1h1v1h-1zm10 0h1v1h-1zm30 0h1v1h-1zm21 0h1v1h-1zm-10 1h1v1h-1z'/%3E%3Cpath fill='%23cff' d='M7 3h1v1h-1zm89 0h1v1h-1zm-15 1h1v1h-1zm-60 1h1v1h-1zm47 1h1v1h-1zm-34 1h1v1h-1zm11 1h1v1h-1zm11 0h1v1h-1z'/%3E%3Cg id='h'%3E%3Cpath fill='%23fff' d='M3 2h2v1h-2zm-1 1h2v1h-2zm0 2h1v1h-1z'/%3E%3C/g%3E%3Cuse href='%23h' x='13'/%3E%3Cuse href='%23h' x='26'/%3E%3Cuse href='%23h' x='39'/%3E%3Cuse href='%23h' x='52'/%3E%3Cuse href='%23h' x='65'/%3E%3Cuse href='%23h' x='78'/%3E%3Cuse href='%23h' x='91'/%3E%3C/svg%3E");
+}
+
+.marbles .amber {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 13' shape-rendering='crispEdges'%3E%3Cg id='b'%3E%3Cpath fill='%23963' d='M4 0h4v1h-4zm-2 1h2v1h-2zm-1 1h1v2h-1zm-1 2h1v4h-1z'/%3E%3Cpath fill='%23fc6' d='M4 1h2v1h-2zm-2 1h3v1h-3zm0 1h2v1h-2zm-1 1h2v1h-2zm0 1h1v1h-1zm8 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23f93' d='M6 1h2v6h-2zm-1 1h1v7h-1zm3 0h2v3h-2zm-4 1h1v7h-1zm-1 1h1v6h-1zm-1 1h1v5h-1zm6 0h1v1h-1zm2 0h1v1h-1zm-9 1h1v2h-1zm8 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23630' d='M8 1h2v1h-2zm2 1h1v2h-1zm1 2h1v4h-1zm-10 4h1v2h-1zm9 0h1v2h-1zm-8 2h2v1h-2zm6 0h2v1h-2zm-4 1h4v1h-4z'/%3E%3Cpath fill='%23639' d='M11 3h1v1h-1zm1 3h1v1h-1zm0 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-7 1h1v1h-1zm6 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1z'/%3E%3Cpath fill='%23c60' d='M10 4h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm2 0h1v2h-1zm-3 1h1v1h-1zm-1 1h1v1h-1zm3 0h1v2h-1zm-4 1h1v1h-1zm3 0h1v1h-1zm-4 1h1v1h-1zm2 0h2v1h-2z'/%3E%3C/g%3E%3Cuse href='%23b' x='13'/%3E%3Cuse href='%23b' x='26'/%3E%3Cuse href='%23b' x='39'/%3E%3Cuse href='%23b' x='52'/%3E%3Cuse href='%23b' x='65'/%3E%3Cuse href='%23b' x='78'/%3E%3Cuse href='%23b' x='91'/%3E%3Cpath fill='%23ffc' d='M96 2h1v1h-1zm-63 1h1v1h-1zm10 0h1v1h-1zm43 0h1v1h-1zm-65 1h1v1h-1zm34 0h1v1h-1zm16 0h1v1h-1zm12 0h1v1h-1zm-24 1h1v1h-1zm15 0h1v1h-1zm21 0h1v1h-1zm-91 1h1v1h-1zm11 0h1v1h-1zm31 0h1v1h-1zm-38 1h1v1h-1zm10 0h1v1h-1zm14 0h1v1h-1zm36 0h1v1h-1zm-39 1h1v1h-1zm31 0h1v1h-1zm22 0h1v1h-1zm16 0h1v1h-1zm-53 1h1v1h-1z'/%3E%3Cpath fill='%23fc6' d='M7 3h1v1h-1zm11 0h1v1h-1zm11 1h1v1h-1zm70 1h1v1h-1zm-57 1h1v1h-1zm44 1h1v1h-1zm-30 1h1v1h-1zm15 0h1v1h-1z'/%3E%3Cg id='h'%3E%3Cpath fill='%23fff' d='M3 2h2v1h-2zm-1 1h2v1h-2zm0 2h1v1h-1z'/%3E%3C/g%3E%3Cuse href='%23h' x='13'/%3E%3Cuse href='%23h' x='26'/%3E%3Cuse href='%23h' x='39'/%3E%3Cuse href='%23h' x='52'/%3E%3Cuse href='%23h' x='65'/%3E%3Cuse href='%23h' x='78'/%3E%3Cuse href='%23h' x='91'/%3E%3C/svg%3E");
+}
+
+.marbles .swirl {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 13' shape-rendering='crispEdges'%3E%3Cg id='b'%3E%3Cpath fill='%23669' d='M4 0h4v1h-4zm-2 1h2v1h-2zm-1 1h1v2h-1zm-1 2h1v4h-1z'/%3E%3Cpath fill='%23fff' d='M4 1h4v6h-4zm-2 1h2v8h-2zm6 0h2v3h-2zm-7 2h1v4h-1zm7 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v2h-1zm-5 1h3v1h-3zm4 0h1v2h-1zm-4 1h2v1h-2zm3 0h1v2h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23336' d='M8 1h2v1h-2zm2 1h1v2h-1zm1 2h1v4h-1zm-10 4h1v2h-1zm9 0h1v2h-1zm-8 2h2v1h-2zm6 0h2v1h-2zm-4 1h4v1h-4z'/%3E%3Cpath fill='%23639' d='M11 3h1v1h-1zm1 3h1v1h-1zm0 2h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-7 1h1v1h-1zm6 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1z'/%3E%3Cpath fill='%23ccc' d='M10 4h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm2 0h1v2h-1zm-3 1h1v1h-1zm-1 1h1v1h-1zm3 0h1v2h-1zm-4 1h1v1h-1zm3 0h1v1h-1zm-4 1h1v1h-1zm2 0h2v1h-2z'/%3E%3C/g%3E%3Cuse href='%23b' x='13'/%3E%3Cuse href='%23b' x='26'/%3E%3Cuse href='%23b' x='39'/%3E%3Cuse href='%23b' x='52'/%3E%3Cuse href='%23b' x='65'/%3E%3Cuse href='%23b' x='78'/%3E%3Cuse href='%23b' x='91'/%3E%3Cpath fill='%2306f' d='M82 1h1v1h-1zm13 0h4v1h-4zm-90 1h5v1h-5zm75 0h1v1h-1zm16 0h1v1h-1zm-91 1h2v1h-2zm4 0h1v1h-1zm10 0h4v1h-4zm76 0h1v1h-1zm-91 1h1v1h-1zm6 0h1v1h-1zm9 0h1v1h-1zm2 0h3v1h-3zm12 0h1v1h-1zm33 0h1v4h-1zm14 0h1v1h-1zm14 0h1v2h-1zm-72 1h2v1h-2zm12 0h2v2h-2zm47 0h1v2h-1zm14 0h1v1h-1zm-72 1h1v2h-1zm23 0h2v1h-2zm21 0h1v3h-1zm13 0h1v1h-1zm-45 1h1v3h-1zm12 0h1v3h-1zm6 0h1v1h-1zm6 0h1v1h-1zm9 0h1v2h-1zm2 0h1v2h-1zm12 0h1v1h-1zm-36 1h1v3h-1zm8 0h1v2h-1zm3 0h2v2h-2zm12 0h1v1h-1zm-35 1h1v1h-1zm11 0h1v2h-1zm10 0h2v1h-2zm-22 1h1v1h-1zm10 0h2v1h-2z'/%3E%3Cpath fill='%23c00' d='M30 1h1v1h-1zm13 0h4v1h-4zm-15 1h1v1h-1zm16 0h1v1h-1zm13 0h5v1h-5zm-14 1h1v1h-1zm14 0h2v1h-2zm4 0h1v1h-1zm10 0h4v1h-4zm-57 1h1v4h-1zm14 0h1v1h-1zm14 0h1v2h-1zm14 0h1v1h-1zm6 0h1v1h-1zm9 0h1v1h-1zm2 0h3v1h-3zm12 0h1v1h-1zm-56 1h1v2h-1zm14 0h1v1h-1zm31 0h2v1h-2zm12 0h2v2h-2zm-71 1h1v3h-1zm13 0h1v1h-1zm47 0h1v2h-1zm23 0h2v1h-2zm-97 1h1v1h-1zm6 0h1v1h-1zm9 0h1v2h-1zm2 0h1v2h-1zm12 0h1v1h-1zm57 0h1v3h-1zm12 0h1v3h-1zm-97 1h1v2h-1zm3 0h2v2h-2zm12 0h1v1h-1zm81 0h1v3h-1zm-95 1h2v1h-2zm83 0h1v1h-1zm11 0h1v2h-1zm-12 1h1v1h-1zm10 0h2v1h-2z'/%3E%3Cg id='h'%3E%3Cpath fill='%23fff' d='M3 2h2v1h-2zm-1 1h2v1h-2zm0 2h1v1h-1z'/%3E%3C/g%3E%3Cuse href='%23h' x='13'/%3E%3Cuse href='%23h' x='26'/%3E%3Cuse href='%23h' x='39'/%3E%3Cuse href='%23h' x='52'/%3E%3Cuse href='%23h' x='65'/%3E%3Cuse href='%23h' x='78'/%3E%3Cuse href='%23h' x='91'/%3E%3C/svg%3E");
+}
+
+.marbles .galaxy {
+  --art: 17;
+  font-size: calc(51 * var(--u));
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 136 17' shape-rendering='crispEdges'%3E%3Cg id='b'%3E%3Cpath fill='%23006' d='M5 0h6v1h-6zm-2 1h2v1h-2zm5 0h1v1h-1zm2 0h2v8h-2zm-8 1h1v1h-1zm5 0h1v1h-1zm2 0h1v9h-1zm3 0h1v6h-1zm-11 1h1v2h-1zm5 0h1v1h-1zm2 0h1v9h-1zm5 0h1v4h-1zm-8 1h1v1h-1zm2 0h1v9h-1zm-7 1h1v6h-1zm4 0h1v1h-1zm2 0h1v9h-1zm8 0h1v1h-1zm-11 1h1v1h-1zm2 0h1v9h-1zm-3 1h1v1h-1zm2 0h1v7h-1zm-3 1h1v1h-1zm2 0h1v6h-1zm-1 1h1v4h-1zm8 0h1v1h-1zm-9 1h1v2h-1z'/%3E%3Cpath fill='%23339' d='M5 1h3v1h-3zm4 0h1v1h-1zm-6 1h4v1h-4zm5 0h1v1h-1zm-6 1h4v1h-4zm5 0h1v1h-1zm-5 1h3v1h-3zm4 0h1v1h-1zm-5 1h3v1h-3zm4 0h1v1h-1zm-4 1h2v1h-2zm3 0h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm12 1h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1zm-1 1h1v1h-1z'/%3E%3Cpath fill='%23001' d='M12 1h1v1h-1zm1 1h1v1h-1zm1 1h1v2h-1zm1 2h1v6h-1zm-1 6h1v2h-1zm-13 1h1v1h-1zm1 1h1v1h-1zm11 0h1v1h-1zm-10 1h2v1h-2zm8 0h2v1h-2zm-6 1h6v1h-6z'/%3E%3Cpath fill='%23003' d='M14 6h1v5h-1zm-1 1h1v3h-1zm-1 1h1v3h-1zm-1 1h1v3h-1zm-1 1h1v3h-1zm-1 1h1v4h-1zm4 0h1v2h-1zm-5 1h1v3h-1zm4 0h1v2h-1zm-5 1h1v2h-1zm4 0h1v1h-1zm-5 1h1v1h-1zm4 0h1v1h-1z'/%3E%3Cpath fill='%23639' d='M16 6h1v1h-1zm0 2h1v1h-1zm0 2h1v1h-1zm-1 1h1v1h-1zm0 2h1v1h-1zm-1 1h1v1h-1zm-3 1h1v1h-1zm2 0h1v1h-1zm-7 1h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1z'/%3E%3C/g%3E%3Cuse href='%23b' x='17'/%3E%3Cuse href='%23b' x='34'/%3E%3Cuse href='%23b' x='51'/%3E%3Cuse href='%23b' x='68'/%3E%3Cuse href='%23b' x='85'/%3E%3Cuse href='%23b' x='102'/%3E%3Cuse href='%23b' x='119'/%3E%3Cpath fill='%23c3f' d='M90 1h1v1h-1zm17 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm-22 1h1v1h-1zm17 0h1v1h-1zm2 0h1v1h-1zm19 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm-122 1h1v1h-1zm2 0h1v1h-1zm77 0h1v1h-1zm38 0h1v1h-1zm4 0h1v1h-1zm2 0h1v1h-1zm-124 1h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm75 0h1v1h-1zm-80 1h1v1h-1zm6 0h1v1h-1zm13 0h1v1h-1zm2 0h1v1h-1zm41 0h1v1h-1zm55 0h1v1h-1zm-118 1h1v1h-1zm8 0h1v1h-1zm15 0h1v1h-1zm58 0h1v1h-1zm-57 1h1v1h-1zm15 0h1v1h-1zm15 0h1v1h-1zm9 0h1v1h-1zm55 0h1v1h-1zm-110 1h1v1h-1zm47 0h1v1h-1zm26 0h1v1h-1zm19 0h1v1h-1zm19 0h1v1h-1zm-95 1h1v1h-1zm39 0h1v1h-1zm8 0h1v1h-1zm11 0h1v1h-1zm-74 1h1v1h-1zm32 0h1v1h-1zm15 0h1v1h-1zm9 0h1v1h-1zm6 0h1v1h-1zm13 0h1v1h-1zm2 0h1v1h-1zm-61 1h1v1h-1zm15 0h1v1h-1zm26 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm-46 1h1v1h-1zm15 0h1v1h-1zm9 0h1v1h-1zm2 0h1v1h-1zm4 0h1v1h-1zm13 0h1v1h-1zm2 0h1v1h-1zm-46 1h1v1h-1zm15 0h1v1h-1zm2 0h1v1h-1zm9 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1zm-31 1h1v1h-1zm13 0h1v1h-1zm2 0h1v1h-1zm2 0h1v1h-1z'/%3E%3Cpath fill='%23f6c' d='M22 1h1v1h-1zm17 0h6v1h-6zm-19 1h2v1h-2zm18 0h3v1h-3zm20 0h6v1h-6zm-39 1h2v1h-2zm39 0h1v1h-1zm4 0h3v1h-3zm15 0h1v2h-1zm2 0h1v2h-1zm-60 1h1v5h-1zm38 0h1v1h-1zm7 0h1v1h-1zm11 0h2v1h-2zm3 0h1v1h-1zm2 0h2v2h-2zm-79 1h1v6h-1zm37 0h1v4h-1zm18 0h1v3h-1zm9 0h1v1h-1zm10 0h1v1h-1zm7 0h1v6h-1zm11 0h4v1h-4zm-56 1h1v1h-1zm37 0h1v1h-1zm7 0h1v1h-1zm11 0h1v1h-1zm4 0h1v1h-1zm15 0h1v1h-1zm-14 1h2v1h-2zm15 0h2v1h-2zm16 0h1v1h-1zm-108 1h1v1h-1zm19 0h1v1h-1zm18 0h1v1h-1zm41 0h1v5h-1zm15 0h1v6h-1zm16 0h1v4h-1zm-127 1h1v3h-1zm7 0h1v1h-1zm12 0h1v2h-1zm4 0h1v1h-1zm15 0h1v1h-1zm74 0h1v1h-1zm-111 1h1v2h-1zm5 0h1v2h-1zm14 0h3v1h-3zm98 0h1v1h-1zm-116 1h4v1h-4zm93 0h1v3h-1zm17 0h1v1h-1zm7 0h1v2h-1zm7 0h1v1h-1zm-124 1h1v1h-1zm2 0h1v1h-1zm106 0h1v3h-1zm10 0h2v2h-2zm5 0h1v2h-1zm-31 1h1v1h-1zm15 0h1v2h-1zm13 0h3v1h-3zm-29 1h1v1h-1zm12 0h4v1h-4z'/%3E%3Cpath fill='%23fff' d='M5 2h1v1h-1zm18 0h1v1h-1zm3 0h1v1h-1zm19 0h1v1h-1zm49 0h1v1h-1zm-16 1h1v1h-1zm32 0h1v1h-1zm-108 1h1v1h-1zm7 0h1v1h-1zm116 0h1v1h-1zm-78 1h1v1h-1zm12 0h1v1h-1zm55 0h1v1h-1zm16 0h1v1h-1zm-102 1h1v1h-1zm13 0h1v1h-1zm12 0h1v1h-1zm11 0h1v1h-1zm33 0h1v1h-1zm9 0h1v1h-1zm15 0h1v1h-1zm-99 1h1v1h-1zm55 0h1v1h-1zm-71 1h1v1h-1zm6 0h1v1h-1zm83 0h1v1h-1zm-75 1h1v1h-1zm25 0h1v1h-1zm19 0h1v1h-1zm25 0h1v1h-1zm21 0h1v1h-1zm11 0h1v1h-1zm11 0h1v1h-1zm-95 1h1v1h-1zm18 0h1v1h-1zm49 0h1v1h-1zm10 0h1v1h-1zm12 0h1v1h-1zm-99 1h1v1h-1zm33 0h1v1h-1zm14 0h1v1h-1zm7 0h1v1h-1zm-76 1h1v1h-1zm5 0h1v1h-1zm31 0h1v1h-1zm87 0h1v1h-1zm-105 1h1v1h-1zm55 0h1v1h-1zm13 0h1v1h-1zm3 0h1v1h-1zm12 0h1v1h-1z'/%3E%3Cg id='h'%3E%3Cpath fill='%23fff' d='M4 3h3v1h-3zm-1 1h3v1h-3zm0 1h1v1h-1zm0 2h1v1h-1z'/%3E%3C/g%3E%3Cuse href='%23h' x='17'/%3E%3Cuse href='%23h' x='34'/%3E%3Cuse href='%23h' x='51'/%3E%3Cuse href='%23h' x='68'/%3E%3Cuse href='%23h' x='85'/%3E%3Cuse href='%23h' x='102'/%3E%3Cuse href='%23h' x='119'/%3E%3C/svg%3E");
+}
+
+.marbles i:nth-child(1) {
+  animation: marble-1 191.13s -10s infinite alternate-reverse,
+             marble-spin .8s steps(8) infinite;
+}
+
+.marbles i:nth-child(2) {
+  animation: marble-2 191.13s -10s infinite alternate-reverse,
+             marble-spin .9s steps(8) infinite;
+}
+
+.marbles i:nth-child(3) {
+  animation: marble-3 191.13s -10s infinite alternate-reverse,
+             marble-spin .8s steps(8) infinite;
+}
+
+.marbles i:nth-child(4) {
+  animation: marble-4 191.13s -10s infinite alternate-reverse,
+             marble-spin .7s steps(8) infinite;
+}
+
+.marbles i:nth-child(5) {
+  animation: marble-5 191.13s -10s infinite alternate-reverse,
+             marble-spin 1s steps(8) infinite;
+}
+
+.marbles i:nth-child(6) {
+  animation: marble-6 191.13s -10s infinite alternate-reverse,
+             marble-spin .9s steps(8) infinite;
+}
+
+.marbles i:nth-child(7) {
+  animation: marble-7 191.13s -10s infinite alternate-reverse,
+             marble-spin .8s steps(8) infinite;
+}
+
+.marbles i:nth-child(8) {
+  animation: marble-8 191.13s -10s infinite alternate-reverse,
+             marble-spin 1.2s steps(8) infinite;
+}
+
+.marbles i:nth-child(9) {
+  animation: marble-9 191.13s -10s infinite alternate-reverse,
+             marble-spin .8s steps(8) infinite;
+}
+
+.marbles i:nth-child(10) {
+  animation: marble-10 191.13s -10s infinite alternate-reverse,
+             marble-spin .9s steps(8) infinite;
+}
+
+.marbles i:nth-child(11) {
+  animation: marble-11 191.13s -10s infinite alternate-reverse,
+             marble-spin 1s steps(8) infinite;
+}
+
+.marbles i:nth-child(12) {
+  animation: marble-12 191.13s -10s infinite alternate-reverse,
+             marble-spin .8s steps(8) infinite;
+}
+
+@keyframes marble-1 {
+  0%{translate:23.95em 16.54em;animation-timing-function:steps(30)}
+  1.059%{translate:27.74em 20.54em;animation-timing-function:steps(99)}
+  4.498%{translate:40.03em 7.55em;animation-timing-function:steps(57)}
+  6.497%{translate:32.88em 0em;animation-timing-function:steps(117)}
+  10.585%{translate:18.28em 15.44em;animation-timing-function:steps(5)}
+  10.77%{translate:19.34em 15.39em;animation-timing-function:steps(211)}
+  18.138%{translate:8.15em 20.54em;animation-timing-function:steps(154)}
+  23.503%{translate:0em 16.79em;animation-timing-function:steps(384)}
+  36.894%{translate:20.34em 7.43em;animation-timing-function:steps(127)}
+  41.308%{translate:40.03em 2.71em;animation-timing-function:steps(73)}
+  43.846%{translate:28.71em 0em;animation-timing-function:steps(185)}
+  50.285%{translate:0em 6.88em;animation-timing-function:steps(115)}
+  54.288%{translate:17.85em 11.16em;animation-timing-function:steps(142)}
+  59.241%{translate:16.38em 0em;animation-timing-function:steps(261)}
+  68.356%{translate:13.68em 20.54em;animation-timing-function:steps(22)}
+  69.111%{translate:13.46em 18.84em;animation-timing-function:steps(98)}
+  72.534%{translate:26.91em 18.41em;animation-timing-function:steps(39)}
+  73.907%{translate:20.13em 20.54em;animation-timing-function:steps(117)}
+  77.979%{translate:0em 14.21em;animation-timing-function:steps(84)}
+  80.924%{translate:14.56em 9.64em;animation-timing-function:steps(2)}
+  81.009%{translate:15.01em 9.75em;animation-timing-function:steps(35)}
+  82.233%{translate:20.22em 0em;animation-timing-function:steps(74)}
+  84.812%{translate:31.19em 20.54em;animation-timing-function:steps(60)}
+  86.887%{translate:40.03em 4.01em;animation-timing-function:steps(14)}
+  87.391%{translate:37.88em 0em;animation-timing-function:steps(29)}
+  88.4%{translate:33.59em 8.03em;animation-timing-function:steps(75)}
+  91.02%{translate:35.79em 0em;animation-timing-function:steps(116)}
+  95.083%{translate:39.19em 12.46em;animation-timing-function:steps(11)}
+  95.45%{translate:40.03em 12.48em;animation-timing-function:steps(101)}
+  98.963%{translate:32.01em 12.69em;animation-timing-function:steps(30)}
+  100%{translate:31.5em 11.41em}
+}
+
+@keyframes marble-2 {
+  0%{translate:23.27em 15.81em;animation-timing-function:steps(97)}
+  3.389%{translate:11.16em 3.02em;animation-timing-function:steps(107)}
+  7.133%{translate:23.88em 13.39em;animation-timing-function:steps(94)}
+  10.41%{translate:40.03em 8.04em;animation-timing-function:steps(37)}
+  11.709%{translate:33.62em 5.92em;animation-timing-function:steps(22)}
+  12.47%{translate:32.98em 0em;animation-timing-function:steps(38)}
+  13.803%{translate:31.85em 10.37em;animation-timing-function:steps(42)}
+  15.258%{translate:40.03em 3.78em;animation-timing-function:steps(24)}
+  16.091%{translate:35.35em 0em;animation-timing-function:steps(130)}
+  20.622%{translate:9.9em 20.54em;animation-timing-function:steps(17)}
+  21.225%{translate:6.51em 17.8em;animation-timing-function:steps(25)}
+  22.092%{translate:0em 15.49em;animation-timing-function:steps(17)}
+  22.695%{translate:4.53em 13.87em;animation-timing-function:steps(18)}
+  23.335%{translate:10.25em 19.23em;animation-timing-function:steps(1)}
+  23.387%{translate:10.64em 19.46em;animation-timing-function:steps(17)}
+  23.989%{translate:13.11em 14.19em;animation-timing-function:steps(56)}
+  25.935%{translate:14.74em 0em;animation-timing-function:steps(28)}
+  26.927%{translate:15.58em 7.23em;animation-timing-function:steps(138)}
+  31.75%{translate:31.1em 0em;animation-timing-function:steps(80)}
+  34.525%{translate:40.03em 4.16em;animation-timing-function:steps(270)}
+  43.937%{translate:9.74em 18.26em;animation-timing-function:steps(215)}
+  51.422%{translate:32.73em 19.36em;animation-timing-function:steps(16)}
+  51.983%{translate:32.69em 20.54em;animation-timing-function:steps(17)}
+  52.581%{translate:32.64em 19.28em;animation-timing-function:steps(27)}
+  53.52%{translate:34.6em 20.54em;animation-timing-function:steps(32)}
+  54.626%{translate:36.9em 19.06em;animation-timing-function:steps(51)}
+  56.39%{translate:37.21em 19em;animation-timing-function:steps(13)}
+  56.839%{translate:36.42em 20.54em;animation-timing-function:steps(144)}
+  61.849%{translate:27.62em 3.36em;animation-timing-function:steps(10)}
+  62.21%{translate:27.74em 0em;animation-timing-function:steps(58)}
+  64.222%{translate:28.38em 18.77em;animation-timing-function:steps(131)}
+  68.799%{translate:40.03em 9.2em;animation-timing-function:steps(53)}
+  70.654%{translate:35.3em 5.32em;animation-timing-function:steps(54)}
+  72.534%{translate:27.9em 18.22em;animation-timing-function:steps(13)}
+  72.982%{translate:30.1em 20.54em;animation-timing-function:steps(58)}
+  74.993%{translate:40.03em 10.12em;animation-timing-function:steps(56)}
+  76.947%{translate:30.38em 0em;animation-timing-function:steps(114)}
+  80.912%{translate:10.82em 20.54em;animation-timing-function:steps(63)}
+  83.105%{translate:0em 9.18em;animation-timing-function:steps(51)}
+  84.877%{translate:8.74em 0em;animation-timing-function:steps(114)}
+  88.843%{translate:28.31em 20.54em;animation-timing-function:steps(26)}
+  89.739%{translate:32.73em 15.9em;animation-timing-function:steps(78)}
+  92.469%{translate:27.25em 20.54em;animation-timing-function:steps(216)}
+  100%{translate:12.13em 7.73em}
+}
+
+@keyframes marble-3 {
+  0%{translate:30.31em 18.91em;animation-timing-function:steps(10)}
+  .357%{translate:29.21em 20.54em;animation-timing-function:steps(40)}
+  1.737%{translate:24.98em 14.24em;animation-timing-function:steps(361)}
+  14.345%{translate:0em 16.55em;animation-timing-function:steps(33)}
+  15.508%{translate:2.3em 16.77em;animation-timing-function:steps(58)}
+  17.536%{translate:0em 8.97em;animation-timing-function:steps(67)}
+  19.87%{translate:2.65em 0em;animation-timing-function:steps(71)}
+  22.363%{translate:5.48em 9.58em;animation-timing-function:steps(10)}
+  22.695%{translate:4.41em 12.88em;animation-timing-function:steps(27)}
+  23.641%{translate:0em 11.83em;animation-timing-function:steps(94)}
+  26.927%{translate:15.31em 8.19em;animation-timing-function:steps(31)}
+  28%{translate:17.76em 16.43em;animation-timing-function:steps(44)}
+  29.543%{translate:26.85em 20.54em;animation-timing-function:steps(64)}
+  31.78%{translate:40.03em 14.58em;animation-timing-function:steps(55)}
+  33.683%{translate:28.81em 9.51em;animation-timing-function:steps(138)}
+  38.507%{translate:21.62em 0em;animation-timing-function:steps(71)}
+  40.968%{translate:17.96em 4.85em;animation-timing-function:steps(128)}
+  45.419%{translate:25em 20.54em;animation-timing-function:steps(167)}
+  51.247%{translate:34.22em 0em;animation-timing-function:steps(105)}
+  54.917%{translate:40.03em 12.94em;animation-timing-function:steps(42)}
+  56.39%{translate:37.7em 18.13em;animation-timing-function:steps(62)}
+  58.568%{translate:38.45em 18.27em;animation-timing-function:steps(15)}
+  59.086%{translate:40.03em 19.76em;animation-timing-function:steps(8)}
+  59.359%{translate:39.2em 20.54em;animation-timing-function:steps(40)}
+  60.765%{translate:34.93em 16.52em;animation-timing-function:steps(26)}
+  61.687%{translate:40.03em 13.86em;animation-timing-function:steps(12)}
+  62.101%{translate:37.74em 12.67em;animation-timing-function:steps(4)}
+  62.235%{translate:38em 13.34em;animation-timing-function:steps(17)}
+  62.822%{translate:40.03em 12.37em;animation-timing-function:steps(186)}
+  69.309%{translate:17.69em 1.74em;animation-timing-function:steps(80)}
+  72.088%{translate:35.54em 20.54em;animation-timing-function:steps(20)}
+  72.786%{translate:40.03em 15.82em;animation-timing-function:steps(35)}
+  74.014%{translate:32.13em 7.51em;animation-timing-function:steps(31)}
+  75.081%{translate:40.03em 5.57em;animation-timing-function:steps(36)}
+  76.348%{translate:30.65em 3.27em;animation-timing-function:steps(89)}
+  79.451%{translate:36.13em 20.54em;animation-timing-function:steps(63)}
+  81.659%{translate:40.03em 8.25em;animation-timing-function:steps(43)}
+  83.142%{translate:37.41em 0em;animation-timing-function:steps(53)}
+  84.987%{translate:34.15em 10.27em;animation-timing-function:steps(59)}
+  87.054%{translate:29.13em 20.54em;animation-timing-function:steps(118)}
+  91.186%{translate:19.09em 0em;animation-timing-function:steps(17)}
+  91.794%{translate:17.62em 3.02em;animation-timing-function:steps(158)}
+  97.293%{translate:9.74em 0em;animation-timing-function:steps(78)}
+  100%{translate:5.86em 1.49em}
+}
+
+@keyframes marble-4 {
+  0%{translate:6.62em 2.45em;animation-timing-function:steps(202)}
+  7.035%{translate:40.03em 11.82em;animation-timing-function:steps(188)}
+  13.586%{translate:8.92em 20.54em;animation-timing-function:steps(32)}
+  14.712%{translate:3.57em 19.04em;animation-timing-function:steps(98)}
+  18.143%{translate:5.5em 0em;animation-timing-function:steps(88)}
+  21.225%{translate:7.23em 17.1em;animation-timing-function:steps(27)}
+  22.156%{translate:9.52em 20.54em;animation-timing-function:steps(53)}
+  23.989%{translate:14.02em 13.78em;animation-timing-function:steps(77)}
+  26.664%{translate:29.3em 0em;animation-timing-function:steps(44)}
+  28.191%{translate:38.03em 7.87em;animation-timing-function:steps(27)}
+  29.149%{translate:35.64em 0em;animation-timing-function:steps(42)}
+  30.599%{translate:32.02em 11.9em;animation-timing-function:steps(7)}
+  30.857%{translate:32.4em 12.59em;animation-timing-function:steps(81)}
+  33.683%{translate:27.82em 9.35em;animation-timing-function:steps(66)}
+  35.983%{translate:13.98em 5.13em;animation-timing-function:steps(55)}
+  37.915%{translate:12.71em 20.54em;animation-timing-function:steps(31)}
+  38.99%{translate:12em 11.96em;animation-timing-function:steps(109)}
+  42.787%{translate:40.03em 8.75em;animation-timing-function:steps(32)}
+  43.895%{translate:31.85em 7.81em;animation-timing-function:steps(45)}
+  45.452%{translate:40.03em 7.38em;animation-timing-function:steps(219)}
+  53.076%{translate:0em 5.27em;animation-timing-function:steps(173)}
+  59.114%{translate:31.7em 3.59em;animation-timing-function:steps(20)}
+  59.805%{translate:32.94em 0em;animation-timing-function:steps(66)}
+  62.101%{translate:37.05em 11.94em;animation-timing-function:steps(53)}
+  63.964%{translate:26.43em 6.9em;animation-timing-function:steps(155)}
+  69.364%{translate:13.21em 17.45em;animation-timing-function:steps(779)}
+  96.546%{translate:22.27em 18.06em;animation-timing-function:steps(10)}
+  96.878%{translate:21.69em 20.54em;animation-timing-function:steps(79)}
+  99.63%{translate:16.92em 0em;animation-timing-function:steps(3)}
+  99.737%{translate:16.73em .8em;animation-timing-function:steps(8)}
+  100%{translate:16.66em 2.84em}
+}
+
+@keyframes marble-5 {
+  0%{translate:37.51em 8.83em;animation-timing-function:steps(207)}
+  7.235%{translate:0em 20.05em;animation-timing-function:steps(9)}
+  7.55%{translate:1.63em 20.54em;animation-timing-function:steps(87)}
+  10.585%{translate:17.36em 15.83em;animation-timing-function:steps(54)}
+  12.483%{translate:9.52em 20.54em;animation-timing-function:steps(17)}
+  13.09%{translate:7.01em 19.04em;animation-timing-function:steps(240)}
+  21.446%{translate:0em 10.17em;animation-timing-function:steps(52)}
+  23.266%{translate:1.53em 8.23em;animation-timing-function:steps(23)}
+  24.069%{translate:0em 5.79em;animation-timing-function:steps(55)}
+  25.976%{translate:3.62em 0em;animation-timing-function:steps(105)}
+  29.634%{translate:10.57em 11.12em;animation-timing-function:steps(45)}
+  31.195%{translate:13.46em 20.54em;animation-timing-function:steps(98)}
+  34.597%{translate:19.74em 0em;animation-timing-function:steps(98)}
+  37.999%{translate:26.03em 20.54em;animation-timing-function:steps(98)}
+  41.401%{translate:32.32em 0em;animation-timing-function:steps(98)}
+  44.803%{translate:38.61em 20.54em;animation-timing-function:steps(18)}
+  45.42%{translate:39.75em 16.81em;animation-timing-function:steps(4)}
+  45.547%{translate:40.03em 17.7em;animation-timing-function:steps(12)}
+  45.958%{translate:39.15em 20.54em;animation-timing-function:steps(25)}
+  46.817%{translate:37.32em 14.6em;animation-timing-function:steps(132)}
+  51.422%{translate:33.57em 18.83em;animation-timing-function:steps(79)}
+  54.192%{translate:40.03em 15.94em;animation-timing-function:steps(82)}
+  57.044%{translate:33.38em 12.96em;animation-timing-function:steps(44)}
+  58.568%{translate:37.76em 17.55em;animation-timing-function:steps(71)}
+  61.033%{translate:38.23em 18.09em;animation-timing-function:steps(15)}
+  61.568%{translate:40.03em 16.41em;animation-timing-function:steps(19)}
+  62.235%{translate:37.79em 14.32em;animation-timing-function:steps(51)}
+  63.999%{translate:29.26em 20.54em;animation-timing-function:steps(6)}
+  64.222%{translate:28.19em 19.75em;animation-timing-function:steps(3)}
+  64.321%{translate:27.49em 20.54em;animation-timing-function:steps(29)}
+  65.338%{translate:20.32em 12.51em;animation-timing-function:steps(98)}
+  68.76%{translate:0em 4.75em;animation-timing-function:steps(60)}
+  70.853%{translate:12.43em 0em;animation-timing-function:steps(91)}
+  74.014%{translate:31.19em 7.17em;animation-timing-function:steps(39)}
+  75.38%{translate:20.43em 3.51em;animation-timing-function:steps(92)}
+  78.585%{translate:0em .9em;animation-timing-function:steps(32)}
+  79.694%{translate:7.07em 0em;animation-timing-function:steps(148)}
+  84.866%{translate:40.03em 4.21em;animation-timing-function:steps(113)}
+  88.804%{translate:14.93em 7.42em;animation-timing-function:steps(25)}
+  89.679%{translate:9.34em 0em;animation-timing-function:steps(42)}
+  91.139%{translate:0em 12.38em;animation-timing-function:steps(28)}
+  92.101%{translate:6.15em 20.54em;animation-timing-function:steps(69)}
+  94.522%{translate:21.64em 0em;animation-timing-function:steps(66)}
+  96.819%{translate:36.33em 19.48em;animation-timing-function:steps(8)}
+  97.093%{translate:35.68em 20.54em;animation-timing-function:steps(54)}
+  98.963%{translate:31.2em 13.28em;animation-timing-function:steps(30)}
+  100%{translate:26.85em 10.6em}
+}
+
+@keyframes marble-6 {
+  0%{translate:38.46em 8.54em;animation-timing-function:steps(9)}
+  .301%{translate:40.03em 8.07em;animation-timing-function:steps(12)}
+  .719%{translate:37.86em 7.43em;animation-timing-function:steps(45)}
+  2.296%{translate:28.09em 10.05em;animation-timing-function:steps(79)}
+  5.043%{translate:31.9em 20.54em;animation-timing-function:steps(154)}
+  10.419%{translate:39.34em 0em;animation-timing-function:steps(14)}
+  10.911%{translate:40.03em 1.88em;animation-timing-function:steps(81)}
+  13.729%{translate:36.12em 12.64em;animation-timing-function:steps(47)}
+  15.37%{translate:29em 13.61em;animation-timing-function:steps(48)}
+  17.029%{translate:20.87em 13.37em;animation-timing-function:steps(256)}
+  25.952%{translate:40.03em 13.02em;animation-timing-function:steps(89)}
+  29.04%{translate:33.4em 12.89em;animation-timing-function:steps(272)}
+  38.529%{translate:5.94em 20.54em;animation-timing-function:steps(2)}
+  38.597%{translate:5.75em 20.48em;animation-timing-function:steps(1)}
+  38.606%{translate:5.76em 20.54em;animation-timing-function:steps(94)}
+  41.892%{translate:11.96em 0em;animation-timing-function:steps(94)}
+  45.179%{translate:18.16em 20.54em;animation-timing-function:steps(94)}
+  48.465%{translate:24.36em 0em;animation-timing-function:steps(17)}
+  49.051%{translate:25.47em 3.66em;animation-timing-function:steps(70)}
+  51.505%{translate:0em 17.89em;animation-timing-function:steps(13)}
+  51.963%{translate:4.75em 20.54em;animation-timing-function:steps(97)}
+  55.362%{translate:40.03em .83em;animation-timing-function:steps(4)}
+  55.506%{translate:38.53em 0em;animation-timing-function:steps(102)}
+  59.049%{translate:1.76em 20.54em;animation-timing-function:steps(5)}
+  59.219%{translate:0em 19.55em;animation-timing-function:steps(75)}
+  61.849%{translate:27.29em 4.31em;animation-timing-function:steps(44)}
+  63.383%{translate:40.03em 4.47em;animation-timing-function:steps(77)}
+  66.053%{translate:17.86em 4.76em;animation-timing-function:steps(21)}
+  66.802%{translate:16.38em 0em;animation-timing-function:steps(79)}
+  69.554%{translate:10.95em 17.48em;animation-timing-function:steps(27)}
+  70.491%{translate:5.56em 20.54em;animation-timing-function:steps(28)}
+  71.457%{translate:0em 17.38em;animation-timing-function:steps(97)}
+  74.827%{translate:19.4em 6.37em;animation-timing-function:steps(16)}
+  75.38%{translate:19.8em 2.74em;animation-timing-function:steps(9)}
+  75.704%{translate:19.54em 0em;animation-timing-function:steps(70)}
+  78.139%{translate:17.59em 20.54em;animation-timing-function:steps(14)}
+  78.641%{translate:17.19em 16.3em;animation-timing-function:steps(182)}
+  84.987%{translate:34.89em 10.94em;animation-timing-function:steps(43)}
+  86.475%{translate:40.03em 10.56em;animation-timing-function:steps(52)}
+  88.277%{translate:33.8em 10.11em;animation-timing-function:steps(42)}
+  89.739%{translate:33.44em 15.19em;animation-timing-function:steps(28)}
+  90.723%{translate:40.03em 11.84em;animation-timing-function:steps(73)}
+  93.268%{translate:22.99em 3.18em;animation-timing-function:steps(178)}
+  99.47%{translate:0em 11.95em;animation-timing-function:steps(15)}
+  100%{translate:1.97em 12.71em}
+}
+
+@keyframes marble-7 {
+  0%{translate:14.52em 16.12em;animation-timing-function:steps(78)}
+  2.721%{translate:0em 20.17em;animation-timing-function:steps(7)}
+  2.967%{translate:1.32em 20.54em;animation-timing-function:steps(119)}
+  7.133%{translate:23.55em 14.33em;animation-timing-function:steps(61)}
+  9.265%{translate:31.66em 20.54em;animation-timing-function:steps(47)}
+  10.911%{translate:37.93em 15.74em;animation-timing-function:steps(23)}
+  11.709%{translate:33.07em 6.75em;animation-timing-function:steps(38)}
+  13.027%{translate:19.65em 0em;animation-timing-function:steps(55)}
+  14.957%{translate:0em 9.89em;animation-timing-function:steps(60)}
+  17.037%{translate:21.17em 20.54em;animation-timing-function:steps(53)}
+  18.889%{translate:40.03em 11.05em;animation-timing-function:steps(62)}
+  21.047%{translate:18.05em 0em;animation-timing-function:steps(5)}
+  21.207%{translate:16.43em .82em;animation-timing-function:steps(7)}
+  21.444%{translate:15.25em 0em;animation-timing-function:steps(83)}
+  24.35%{translate:.84em 10.02em;animation-timing-function:steps(5)}
+  24.52%{translate:0em 10.36em;animation-timing-function:steps(100)}
+  28%{translate:17.18em 17.24em;animation-timing-function:steps(14)}
+  28.471%{translate:17.8em 20.54em;animation-timing-function:steps(84)}
+  31.409%{translate:21.71em 0em;animation-timing-function:steps(84)}
+  34.346%{translate:25.61em 20.54em;animation-timing-function:steps(84)}
+  37.283%{translate:29.51em 0em;animation-timing-function:steps(84)}
+  40.221%{translate:33.41em 20.54em;animation-timing-function:steps(84)}
+  43.158%{translate:37.31em 0em;animation-timing-function:steps(59)}
+  45.199%{translate:40.03em 14.27em;animation-timing-function:steps(6)}
+  45.42%{translate:39.73em 15.81em;animation-timing-function:steps(76)}
+  48.072%{translate:35.46em 0em;animation-timing-function:steps(5)}
+  48.238%{translate:35.19em .99em;animation-timing-function:steps(6)}
+  48.46%{translate:35.84em 0em;animation-timing-function:steps(41)}
+  49.885%{translate:40.03em 6.37em;animation-timing-function:steps(77)}
+  52.581%{translate:32.11em 18.43em;animation-timing-function:steps(59)}
+  54.638%{translate:21.65em 20.54em;animation-timing-function:steps(122)}
+  58.893%{translate:0em 16.18em;animation-timing-function:steps(78)}
+  61.621%{translate:13.88em 13.38em;animation-timing-function:steps(113)}
+  65.553%{translate:0em 16.01em;animation-timing-function:steps(102)}
+  69.111%{translate:12.56em 18.39em;animation-timing-function:steps(7)}
+  69.364%{translate:12.39em 18.02em;animation-timing-function:steps(5)}
+  69.554%{translate:11.73em 18.11em;animation-timing-function:steps(20)}
+  70.238%{translate:11.94em 20.54em;animation-timing-function:steps(166)}
+  76.018%{translate:13.71em 0em;animation-timing-function:steps(166)}
+  81.798%{translate:15.48em 20.54em;animation-timing-function:steps(126)}
+  86.186%{translate:16.82em 4.95em;animation-timing-function:steps(336)}
+  97.894%{translate:40.03em 1.65em;animation-timing-function:steps(60)}
+  100%{translate:35.85em 1.06em}
+}
+
+@keyframes marble-8 {
+  0%{translate:27.06em 3.94em;animation-timing-function:steps(57)}
+  1.986%{translate:22.13em 3.04em;animation-timing-function:steps(27)}
+  2.915%{translate:18.53em 2.67em;animation-timing-function:steps(32)}
+  4.018%{translate:12.62em 0em;animation-timing-function:steps(67)}
+  6.37%{translate:0em 5.7em;animation-timing-function:steps(81)}
+  9.198%{translate:15.16em 12.55em;animation-timing-function:steps(45)}
+  10.77%{translate:15.55em 11.54em;animation-timing-function:steps(87)}
+  13.803%{translate:23.83em 8.6em;animation-timing-function:steps(61)}
+  15.924%{translate:24.94em 15.47em;animation-timing-function:steps(137)}
+  20.697%{translate:27.42em 0em;animation-timing-function:steps(137)}
+  25.47%{translate:29.9em 15.47em;animation-timing-function:steps(26)}
+  26.371%{translate:30.37em 12.55em;animation-timing-function:steps(52)}
+  28.191%{translate:29.43em 6.65em;animation-timing-function:steps(12)}
+  28.605%{translate:30.37em 7.2em;animation-timing-function:steps(65)}
+  30.857%{translate:25.22em 10.19em;animation-timing-function:steps(58)}
+  32.869%{translate:22.76em 15.47em;animation-timing-function:steps(156)}
+  38.3%{translate:16.12em 1.22em;animation-timing-function:steps(160)}
+  43.895%{translate:23.36em 5.82em;animation-timing-function:steps(221)}
+  51.612%{translate:0em 10.67em;animation-timing-function:steps(219)}
+  59.259%{translate:23.14em 15.47em;animation-timing-function:steps(51)}
+  61.033%{translate:28.51em 14.36em;animation-timing-function:steps(27)}
+  61.99%{translate:30.37em 14.85em;animation-timing-function:steps(34)}
+  63.175%{translate:28.07em 15.47em;animation-timing-function:steps(414)}
+  77.619%{translate:0em 7.96em;animation-timing-function:steps(143)}
+  82.598%{translate:9.67em 5.37em;animation-timing-function:steps(103)}
+  86.186%{translate:12.35em 2.88em;animation-timing-function:steps(46)}
+  87.774%{translate:12.62em 0em;animation-timing-function:steps(59)}
+  89.829%{translate:12.97em 3.72em;animation-timing-function:steps(39)}
+  91.178%{translate:14.77em 7.3em;animation-timing-function:steps(60)}
+  93.268%{translate:17em 1.56em;animation-timing-function:steps(10)}
+  93.624%{translate:17.01em 0em;animation-timing-function:steps(84)}
+  96.546%{translate:17.15em 12.84em;animation-timing-function:steps(41)}
+  97.967%{translate:18.22em 15.47em;animation-timing-function:steps(58)}
+  100%{translate:19.75em 11.71em}
+}
+
+@keyframes marble-9 {
+  0%{translate:30.86em 18.08em;animation-timing-function:steps(86)}
+  2.987%{translate:40.03em 4.44em;animation-timing-function:steps(28)}
+  3.959%{translate:37.04em 0em;animation-timing-function:steps(129)}
+  8.457%{translate:23.25em 20.54em;animation-timing-function:steps(21)}
+  9.198%{translate:20.97em 17.15em;animation-timing-function:steps(22)}
+  9.968%{translate:30.13em 20.54em;animation-timing-function:steps(24)}
+  10.8%{translate:40.03em 16.88em;animation-timing-function:steps(3)}
+  10.911%{translate:38.7em 16.39em;animation-timing-function:steps(30)}
+  11.96%{translate:36.61em 20.54em;animation-timing-function:steps(12)}
+  12.379%{translate:35.77em 18.88em;animation-timing-function:steps(39)}
+  13.729%{translate:36.8em 13.38em;animation-timing-function:steps(25)}
+  14.599%{translate:40.03em 12.65em;animation-timing-function:steps(96)}
+  17.952%{translate:27.57em 9.84em;animation-timing-function:steps(498)}
+  35.326%{translate:0em 5.11em;animation-timing-function:steps(25)}
+  36.211%{translate:1.4em 4.87em;animation-timing-function:steps(45)}
+  37.79%{translate:9.7em 4.07em;animation-timing-function:steps(34)}
+  38.99%{translate:11.25em 11.3em;animation-timing-function:steps(48)}
+  40.657%{translate:0em 9.44em;animation-timing-function:steps(64)}
+  42.882%{translate:15.01em 6.97em;animation-timing-function:steps(130)}
+  47.401%{translate:40.03em 19.76em;animation-timing-function:steps(8)}
+  47.675%{translate:38.51em 20.54em;animation-timing-function:steps(200)}
+  54.634%{translate:0em .84em;animation-timing-function:steps(8)}
+  54.93%{translate:1.64em 0em;animation-timing-function:steps(167)}
+  60.765%{translate:33.93em 16.52em;animation-timing-function:steps(40)}
+  62.176%{translate:29.67em 20.54em;animation-timing-function:steps(91)}
+  65.338%{translate:20.12em 11.53em;animation-timing-function:steps(21)}
+  66.053%{translate:17.16em 5.47em;animation-timing-function:steps(47)}
+  67.692%{translate:0em 2.17em;animation-timing-function:steps(31)}
+  68.768%{translate:11.26em 0em;animation-timing-function:steps(15)}
+  69.309%{translate:16.92em 1.09em;animation-timing-function:steps(5)}
+  69.479%{translate:17.03em 0em;animation-timing-function:steps(92)}
+  72.694%{translate:18.96em 20.54em;animation-timing-function:steps(61)}
+  74.827%{translate:20.23em 6.92em;animation-timing-function:steps(39)}
+  76.19%{translate:27.92em 2.7em;animation-timing-function:steps(36)}
+  77.453%{translate:23.89em 0em;animation-timing-function:steps(66)}
+  79.738%{translate:16.59em 4.89em;animation-timing-function:steps(16)}
+  80.289%{translate:15.62em 0em;animation-timing-function:steps(24)}
+  81.14%{translate:14.13em 7.55em;animation-timing-function:steps(42)}
+  82.598%{translate:13.95em 7.34em;animation-timing-function:steps(163)}
+  88.277%{translate:33.15em 9.35em;animation-timing-function:steps(4)}
+  88.4%{translate:33.17em 8.94em;animation-timing-function:steps(43)}
+  89.914%{translate:25.73em 20.54em;animation-timing-function:steps(36)}
+  91.178%{translate:19.52em 10.86em;animation-timing-function:steps(34)}
+  92.368%{translate:14.59em 20.54em;animation-timing-function:steps(72)}
+  94.893%{translate:4.14em 0em;animation-timing-function:steps(29)}
+  95.891%{translate:0em 8.12em;animation-timing-function:steps(44)}
+  97.417%{translate:6.32em 20.54em;animation-timing-function:steps(57)}
+  99.39%{translate:14.49em 4.49em;animation-timing-function:steps(18)}
+  100%{translate:14.99em 7.93em}
+}
+
+@keyframes marble-10 {
+  0%{translate:36.67em 5.52em;animation-timing-function:steps(13)}
+  .462%{translate:40.03em 6.13em;animation-timing-function:steps(7)}
+  .719%{translate:38.16em 6.47em;animation-timing-function:steps(36)}
+  1.986%{translate:30.25em 4.09em;animation-timing-function:steps(57)}
+  3.982%{translate:25.9em 0em;animation-timing-function:steps(261)}
+  13.09%{translate:6.09em 18.64em;animation-timing-function:steps(32)}
+  14.203%{translate:0em 19.34em;animation-timing-function:steps(15)}
+  14.712%{translate:2.79em 19.66em;animation-timing-function:steps(5)}
+  14.893%{translate:2.82em 20.54em;animation-timing-function:steps(18)}
+  15.508%{translate:2.92em 17.56em;animation-timing-function:steps(313)}
+  26.439%{translate:38.75em 8.6em;animation-timing-function:steps(42)}
+  27.907%{translate:25.81em 0em;animation-timing-function:steps(50)}
+  29.634%{translate:10.59em 10.12em;animation-timing-function:steps(9)}
+  29.933%{translate:7.97em 10.97em;animation-timing-function:steps(48)}
+  31.618%{translate:1.99em 20.54em;animation-timing-function:steps(16)}
+  32.179%{translate:0em 17.35em;animation-timing-function:steps(88)}
+  35.234%{translate:10.84em 0em;animation-timing-function:steps(21)}
+  35.983%{translate:13.5em 4.25em;animation-timing-function:steps(30)}
+  37.012%{translate:11.63em 0em;animation-timing-function:steps(22)}
+  37.79%{translate:10.22em 3.21em;animation-timing-function:steps(38)}
+  39.131%{translate:13.11em 0em;animation-timing-function:steps(53)}
+  40.968%{translate:17.06em 4.4em;animation-timing-function:steps(55)}
+  42.882%{translate:15.31em 6.01em;animation-timing-function:steps(56)}
+  44.822%{translate:15.88em 0em;animation-timing-function:steps(190)}
+  51.447%{translate:17.83em 20.54em;animation-timing-function:steps(81)}
+  54.288%{translate:18.67em 11.73em;animation-timing-function:steps(79)}
+  57.044%{translate:32.59em 12.35em;animation-timing-function:steps(59)}
+  59.114%{translate:32.27em 4.41em;animation-timing-function:steps(67)}
+  61.459%{translate:40.03em 6.97em;animation-timing-function:steps(347)}
+  73.569%{translate:0em 20.16em;animation-timing-function:steps(10)}
+  73.92%{translate:1.16em 20.54em;animation-timing-function:steps(135)}
+  78.641%{translate:16.77em 15.4em;animation-timing-function:steps(31)}
+  79.738%{translate:16.46em 5.88em;animation-timing-function:steps(34)}
+  80.924%{translate:14.42em 8.65em;animation-timing-function:steps(6)}
+  81.14%{translate:13.95em 8.54em;animation-timing-function:steps(40)}
+  82.551%{translate:8.63em 20.54em;animation-timing-function:steps(66)}
+  84.842%{translate:0em 1.05em;animation-timing-function:steps(4)}
+  84.965%{translate:.46em 0em;animation-timing-function:steps(69)}
+  87.379%{translate:9.56em 20.54em;animation-timing-function:steps(41)}
+  88.804%{translate:14.94em 8.42em;animation-timing-function:steps(180)}
+  95.083%{translate:38.76em 13.36em;animation-timing-function:steps(15)}
+  95.624%{translate:40.03em 15.41em;animation-timing-function:steps(34)}
+  96.819%{translate:37.22em 19.94em;animation-timing-function:steps(2)}
+  96.89%{translate:37.68em 20.54em;animation-timing-function:steps(10)}
+  97.255%{translate:40.03em 17.48em;animation-timing-function:steps(60)}
+  99.338%{translate:26.6em 0em;animation-timing-function:steps(19)}
+  100%{translate:22.34em 5.56em}
+}
+
+@keyframes marble-11 {
+  0%{translate:15.48em 15.85em;animation-timing-function:steps(50)}
+  1.737%{translate:24.75em 13.26em;animation-timing-function:steps(16)}
+  2.296%{translate:27.13em 9.77em;animation-timing-function:steps(18)}
+  2.915%{translate:25.07em 4.58em;animation-timing-function:steps(53)}
+  4.758%{translate:26.96em 0em;animation-timing-function:steps(218)}
+  12.379%{translate:34.77em 18.92em;animation-timing-function:steps(18)}
+  13.004%{translate:33.7em 20.54em;animation-timing-function:steps(68)}
+  15.37%{translate:29.61em 14.4em;animation-timing-function:steps(74)}
+  17.952%{translate:26.61em 9.58em;animation-timing-function:steps(93)}
+  21.207%{translate:15.91em 1.67em;animation-timing-function:steps(33)}
+  22.363%{translate:6.07em 8.77em;animation-timing-function:steps(26)}
+  23.266%{translate:2.34em 8.82em;animation-timing-function:steps(31)}
+  24.35%{translate:.82em 11.02em;animation-timing-function:steps(17)}
+  24.932%{translate:0em 13.06em;animation-timing-function:steps(61)}
+  27.066%{translate:3.02em 20.54em;animation-timing-function:steps(82)}
+  29.933%{translate:7.09em 10.5em;animation-timing-function:steps(48)}
+  31.593%{translate:.78em 0em;animation-timing-function:steps(6)}
+  31.799%{translate:0em 1.3em;animation-timing-function:steps(87)}
+  34.841%{translate:11.55em 20.54em;animation-timing-function:steps(59)}
+  36.894%{translate:19.35em 7.56em;animation-timing-function:steps(36)}
+  38.164%{translate:20.44em 0em;animation-timing-function:steps(4)}
+  38.3%{translate:20.56em .81em;animation-timing-function:steps(6)}
+  38.498%{translate:19.27em 0em;animation-timing-function:steps(85)}
+  41.464%{translate:0em 12.24em;animation-timing-function:steps(22)}
+  42.24%{translate:5.04em 15.44em;animation-timing-function:steps(131)}
+  46.817%{translate:37.15em 13.61em;animation-timing-function:steps(14)}
+  47.32%{translate:40.03em 9.47em;animation-timing-function:steps(26)}
+  48.238%{translate:34.79em 1.91em;animation-timing-function:steps(23)}
+  49.051%{translate:26.47em 3.7em;animation-timing-function:steps(160)}
+  54.626%{translate:37.72em 18.49em;animation-timing-function:steps(17)}
+  55.212%{translate:40.03em 19.28em;animation-timing-function:steps(27)}
+  56.151%{translate:36.34em 20.54em;animation-timing-function:steps(157)}
+  61.621%{translate:14.86em 13.19em;animation-timing-function:steps(67)}
+  63.964%{translate:25.85em 6.08em;animation-timing-function:steps(23)}
+  64.754%{translate:26.99em 0em;animation-timing-function:steps(77)}
+  67.422%{translate:30.82em 20.54em;animation-timing-function:steps(77)}
+  70.091%{translate:34.65em 0em;animation-timing-function:steps(16)}
+  70.654%{translate:35.46em 4.34em;animation-timing-function:steps(46)}
+  72.267%{translate:40.03em 2.32em;animation-timing-function:steps(53)}
+  74.117%{translate:34.79em 0em;animation-timing-function:steps(59)}
+  76.19%{translate:28.92em 2.6em;animation-timing-function:steps(5)}
+  76.348%{translate:29.87em 2.64em;animation-timing-function:steps(11)}
+  76.722%{translate:28.69em 0em;animation-timing-function:steps(83)}
+  79.624%{translate:19.51em 20.54em;animation-timing-function:steps(40)}
+  81.009%{translate:15.13em 10.74em;animation-timing-function:steps(129)}
+  85.502%{translate:5.9em 20.54em;animation-timing-function:steps(82)}
+  88.371%{translate:0em 14.28em;animation-timing-function:steps(188)}
+  94.921%{translate:13.46em 0em;animation-timing-function:steps(146)}
+  100%{translate:23.9em 11.08em}
+}
+
+@keyframes marble-12 {
+  0%{translate:5.66em 2.18em;animation-timing-function:steps(34)}
+  1.192%{translate:0em .59em;animation-timing-function:steps(13)}
+  1.638%{translate:2.12em 0em;animation-timing-function:steps(50)}
+  3.389%{translate:10.43em 2.33em;animation-timing-function:steps(13)}
+  3.836%{translate:9.44em 0em;animation-timing-function:steps(113)}
+  7.775%{translate:.69em 20.54em;animation-timing-function:steps(9)}
+  8.084%{translate:0em 18.92em;animation-timing-function:steps(104)}
+  11.713%{translate:8.06em 0em;animation-timing-function:steps(113)}
+  15.652%{translate:16.81em 20.54em;animation-timing-function:steps(39)}
+  17.029%{translate:19.87em 13.36em;animation-timing-function:steps(72)}
+  19.541%{translate:7.74em 0em;animation-timing-function:steps(46)}
+  21.145%{translate:0em 8.53em;animation-timing-function:steps(63)}
+  23.335%{translate:10.58em 20.18em;animation-timing-function:steps(1)}
+  23.374%{translate:10.82em 20.54em;animation-timing-function:steps(1)}
+  23.387%{translate:10.89em 20.42em;animation-timing-function:steps(1)}
+  23.417%{translate:11.19em 20.54em;animation-timing-function:steps(86)}
+  26.402%{translate:40.03em 9.12em;animation-timing-function:steps(1)}
+  26.439%{translate:39.67em 8.98em;animation-timing-function:steps(4)}
+  26.585%{translate:40.03em 9.16em;animation-timing-function:steps(70)}
+  29.04%{translate:34.06em 12.14em;animation-timing-function:steps(45)}
+  30.599%{translate:31.44em 12.72em;animation-timing-function:steps(38)}
+  31.917%{translate:23.96em 20.54em;animation-timing-function:steps(99)}
+  35.379%{translate:4.31em 0em;animation-timing-function:steps(22)}
+  36.139%{translate:0em 4.51em;animation-timing-function:steps(2)}
+  36.211%{translate:.41em 4.94em;animation-timing-function:steps(68)}
+  38.597%{translate:5.19em 19.66em;animation-timing-function:steps(54)}
+  40.465%{translate:0em 18em;animation-timing-function:steps(51)}
+  42.24%{translate:4.93em 16.43em;animation-timing-function:steps(32)}
+  43.368%{translate:7.48em 20.54em;animation-timing-function:steps(16)}
+  43.937%{translate:8.76em 18.47em;animation-timing-function:steps(62)}
+  46.109%{translate:0em 13.5em;animation-timing-function:steps(169)}
+  52.012%{translate:23.8em 0em;animation-timing-function:steps(115)}
+  56.036%{translate:40.03em 9.2em;animation-timing-function:steps(142)}
+  60.991%{translate:20.05em 20.54em;animation-timing-function:steps(143)}
+  65.962%{translate:0em 9.17em;animation-timing-function:steps(115)}
+  69.97%{translate:16.16em 0em;animation-timing-function:steps(170)}
+  75.889%{translate:40.03em 13.54em;animation-timing-function:steps(88)}
+  78.95%{translate:27.69em 20.54em;animation-timing-function:steps(197)}
+  85.816%{translate:0em 4.83em;animation-timing-function:steps(61)}
+  87.929%{translate:8.52em 0em;animation-timing-function:steps(54)}
+  89.829%{translate:16.18em 4.35em;animation-timing-function:steps(56)}
+  91.794%{translate:17.44em 4em;animation-timing-function:steps(89)}
+  94.887%{translate:16.33em 20.54em;animation-timing-function:steps(110)}
+  98.73%{translate:14.96em 0em;animation-timing-function:steps(19)}
+  99.39%{translate:14.72em 3.52em;animation-timing-function:steps(10)}
+  99.737%{translate:15.75em .6em;animation-timing-function:steps(2)}
+  99.806%{translate:15.85em 0em;animation-timing-function:steps(6)}
+  100%{translate:16.14em 1.69em}
+}
+
+@keyframes marble-spin {
+  to { background-position: -8em 0; }
+}
+
+
+/* The slow stop. On a post (a page with .post-head), the marbles and the
+   gel bars' Game of Life slow down and stand still, the way a GIF does on
+   a busy computer: the frames stay the same, they come further and
+   further apart, and then stop. They stop one frame short of where every
+   other page starts them, so leaving a post carries on from there rather
+   than jumping back. Made by halt.py from the animations above, so make
+   these again if those change. */
+
+/* Coming into a post, the marbles and the Game of Life cannot carry on
+   from the page before (no page can know how long the last one ran), so
+   they start over out of sight and dissolve in, a pixel at a time like an
+   old GIF, while they slow down. Leaving a post they simply carry on. */
+
+@keyframes dissolve-in {
+  0% { --dither: linear-gradient(#0000 0 0); }
+  17% { --dither: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 2h1v1h-1z'/%3E%3C/svg%3E"); }  /* 2/16 */
+  33% { --dither: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1z'/%3E%3C/svg%3E"); }  /* 4/16 */
+  50% { --dither: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM2 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E"); }  /* 8/16 */
+  67% { --dither: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E"); }  /* 12/16 */
+  83% { --dither: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1z'/%3E%3C/svg%3E"); }  /* 14/16 */
+  100% { --dither: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.post-head) body {
+    animation: dissolve-in 0.7s step-end;
+  }
+}
+
+@keyframes marble-1-halt {
+  0%{translate:39.88em 12.48em}
+  3.044%{translate:39.8em 12.47em}
+  5.712%{translate:39.72em 12.47em}
+  8.457%{translate:39.65em 12.47em}
+  11.287%{translate:39.57em 12.47em}
+  14.211%{translate:39.5em 12.47em}
+  17.237%{translate:39.42em 12.47em}
+  20.379%{translate:39.34em 12.46em}
+  23.65%{translate:39.27em 12.46em}
+  27.067%{translate:39.19em 12.46em}
+  30.652%{translate:39.16em 12.35em}
+  34.628%{translate:39.13em 12.25em}
+  38.861%{translate:39.1em 12.14em}
+  43.41%{translate:39.07em 12.03em}
+  48.358%{translate:39.04em 11.92em}
+  53.834%{translate:39.01em 11.82em}
+  60.053%{translate:38.98em 11.71em}
+  67.439%{translate:38.96em 11.6em}
+  77.095%{translate:38.93em 11.49em}
+  100%{translate:38.93em 11.49em}
+}
+
+@keyframes marble-2-halt {
+  0%{translate:21.37em 15.56em}
+  1.912%{translate:21.44em 15.62em}
+  4.668%{translate:21.51em 15.68em}
+  7.506%{translate:21.58em 15.74em}
+  10.434%{translate:21.65em 15.8em}
+  13.462%{translate:21.72em 15.85em}
+  16.599%{translate:21.79em 15.91em}
+  19.858%{translate:21.86em 15.97em}
+  23.257%{translate:21.93em 16.03em}
+  26.812%{translate:22em 16.09em}
+  30.55%{translate:22.07em 16.15em}
+  34.5%{translate:22.14em 16.21em}
+  38.705%{translate:22.21em 16.27em}
+  43.22%{translate:22.28em 16.33em}
+  48.126%{translate:22.35em 16.39em}
+  53.548%{translate:22.42em 16.45em}
+  59.693%{translate:22.49em 16.51em}
+  66.961%{translate:22.56em 16.57em}
+  76.369%{translate:22.63em 16.63em}
+  94.967%{translate:22.7em 16.69em}
+  100%{translate:22.7em 16.69em}
+}
+
+@keyframes marble-3-halt {
+  0%{translate:12.43em 1.03em}
+  .682%{translate:12.48em 1.05em}
+  3.398%{translate:12.53em 1.07em}
+  6.193%{translate:12.58em 1.09em}
+  9.074%{translate:12.63em 1.11em}
+  12.049%{translate:12.68em 1.13em}
+  15.128%{translate:12.73em 1.15em}
+  18.324%{translate:12.78em 1.17em}
+  21.649%{translate:12.83em 1.19em}
+  25.122%{translate:12.88em 1.2em}
+  28.764%{translate:12.93em 1.22em}
+  32.603%{translate:12.98em 1.24em}
+  36.674%{translate:13.03em 1.26em}
+  41.025%{translate:13.08em 1.28em}
+  45.724%{translate:13.13em 1.3em}
+  50.87%{translate:13.18em 1.32em}
+  56.623%{translate:13.23em 1.34em}
+  63.266%{translate:13.28em 1.36em}
+  71.413%{translate:13.33em 1.38em}
+  83.116%{translate:13.38em 1.4em}
+  100%{translate:13.38em 1.4em}
+}
+
+@keyframes marble-4-halt {
+  0%{translate:21.89em 18.03em}
+  2.162%{translate:21.87em 18.03em}
+  4.928%{translate:21.86em 18.03em}
+  7.776%{translate:21.85em 18.03em}
+  10.716%{translate:21.84em 18.03em}
+  13.755%{translate:21.83em 18.03em}
+  16.906%{translate:21.82em 18.03em}
+  20.181%{translate:21.8em 18.03em}
+  23.596%{translate:21.79em 18.03em}
+  27.171%{translate:21.78em 18.03em}
+  30.931%{translate:21.77em 18.03em}
+  34.908%{translate:21.76em 18.03em}
+  39.144%{translate:21.75em 18.02em}
+  43.698%{translate:21.74em 18.02em}
+  48.655%{translate:21.72em 18.02em}
+  54.143%{translate:21.71em 18.02em}
+  60.386%{translate:21.7em 18.02em}
+  67.817%{translate:21.69em 18.02em}
+  77.59%{translate:21.68em 18.02em}
+  100%{translate:21.68em 18.02em}
+}
+
+@keyframes marble-5-halt {
+  0%{translate:27.2em 7.38em}
+  2.353%{translate:26.98em 7.08em}
+  5.117%{translate:26.76em 6.79em}
+  7.964%{translate:26.54em 6.49em}
+  10.902%{translate:26.31em 6.2em}
+  13.94%{translate:26.09em 5.9em}
+  17.089%{translate:25.87em 5.61em}
+  20.363%{translate:25.65em 5.31em}
+  23.777%{translate:25.42em 5.02em}
+  27.352%{translate:25.2em 4.72em}
+  31.112%{translate:24.98em 4.43em}
+  35.089%{translate:24.76em 4.13em}
+  39.326%{translate:24.53em 3.84em}
+  43.883%{translate:24.31em 3.54em}
+  48.843%{translate:24.09em 3.25em}
+  54.34%{translate:23.87em 2.95em}
+  60.596%{translate:23.64em 2.66em}
+  68.054%{translate:23.42em 2.36em}
+  77.9%{translate:23.2em 2.07em}
+  100%{translate:23.2em 2.07em}
+}
+
+@keyframes marble-6-halt {
+  0%{translate:15.11em 6.19em}
+  2.249%{translate:15.24em 6.14em}
+  5.013%{translate:15.37em 6.09em}
+  7.86%{translate:15.5em 6.04em}
+  10.798%{translate:15.63em 5.99em}
+  13.836%{translate:15.76em 5.94em}
+  16.985%{translate:15.89em 5.89em}
+  20.258%{translate:16.02em 5.84em}
+  23.672%{translate:16.14em 5.79em}
+  27.245%{translate:16.27em 5.74em}
+  31.004%{translate:16.4em 5.69em}
+  34.979%{translate:16.53em 5.64em}
+  39.214%{translate:16.66em 5.59em}
+  43.766%{translate:16.79em 5.54em}
+  48.722%{translate:16.92em 5.5em}
+  54.21%{translate:17.05em 5.45em}
+  60.453%{translate:17.18em 5.4em}
+  67.888%{translate:17.31em 5.35em}
+  77.675%{translate:17.44em 5.3em}
+  100%{translate:17.44em 5.3em}
+}
+
+@keyframes marble-7-halt {
+  0%{translate:35.06em 2.36em}
+  2.897%{translate:34.99em 2.37em}
+  5.68%{translate:34.92em 2.38em}
+  8.548%{translate:34.85em 2.39em}
+  11.509%{translate:34.78em 2.4em}
+  14.573%{translate:34.71em 2.41em}
+  17.75%{translate:34.64em 2.42em}
+  21.056%{translate:34.57em 2.43em}
+  24.506%{translate:34.5em 2.44em}
+  28.121%{translate:34.43em 2.45em}
+  31.928%{translate:34.37em 2.46em}
+  35.961%{translate:34.3em 2.47em}
+  40.265%{translate:34.23em 2.48em}
+  44.905%{translate:34.16em 2.48em}
+  49.974%{translate:34.09em 2.49em}
+  55.617%{translate:34.02em 2.5em}
+  62.092%{translate:33.95em 2.51em}
+  69.93%{translate:33.88em 2.52em}
+  80.728%{translate:33.81em 2.53em}
+  100%{translate:33.81em 2.53em}
+}
+
+@keyframes marble-8-halt {
+  0%{translate:17.09em 7.8em}
+  1.884%{translate:17.09em 7.64em}
+  4.633%{translate:17.09em 7.49em}
+  7.464%{translate:17.09em 7.34em}
+  10.384%{translate:17.09em 7.18em}
+  13.403%{translate:17.09em 7.03em}
+  16.53%{translate:17.09em 6.88em}
+  19.779%{translate:17.08em 6.73em}
+  23.166%{translate:17.08em 6.57em}
+  26.709%{translate:17.08em 6.42em}
+  30.432%{translate:17.08em 6.27em}
+  34.366%{translate:17.08em 6.11em}
+  38.552%{translate:17.07em 5.96em}
+  43.044%{translate:17.07em 5.81em}
+  47.922%{translate:17.07em 5.66em}
+  53.307%{translate:17.07em 5.5em}
+  59.4%{translate:17.07em 5.35em}
+  66.586%{translate:17.07em 5.2em}
+  75.822%{translate:17.07em 5.04em}
+  92.741%{translate:17.06em 4.89em}
+  100%{translate:17.06em 4.89em}
+}
+
+@keyframes marble-9-halt {
+  0%{translate:2em 4.2em}
+  1.021%{translate:2.14em 3.92em}
+  3.715%{translate:2.28em 3.64em}
+  6.488%{translate:2.43em 3.36em}
+  9.345%{translate:2.57em 3.08em}
+  12.295%{translate:2.71em 2.8em}
+  15.348%{translate:2.86em 2.52em}
+  18.515%{translate:3em 2.24em}
+  21.811%{translate:3.14em 1.96em}
+  25.252%{translate:3.28em 1.68em}
+  28.858%{translate:3.43em 1.4em}
+  32.658%{translate:3.57em 1.12em}
+  36.685%{translate:3.71em .84em}
+  40.987%{translate:3.85em .56em}
+  45.628%{translate:4em .28em}
+  50.704%{translate:4.14em 0em}
+  56.366%{translate:4.29em .29em}
+  63.018%{translate:4.43em .57em}
+  71.165%{translate:4.58em .86em}
+  82.817%{translate:4.72em 1.14em}
+  100%{translate:4.72em 1.14em}
+}
+
+@keyframes marble-10-halt {
+  0%{translate:39.52em 14.59em}
+  1.145%{translate:39.44em 14.45em}
+  3.975%{translate:39.35em 14.32em}
+  6.89%{translate:39.27em 14.18em}
+  9.9%{translate:39.18em 14.04em}
+  13.015%{translate:39.1em 13.91em}
+  16.244%{translate:39.01em 13.77em}
+  19.604%{translate:38.93em 13.63em}
+  23.11%{translate:38.84em 13.5em}
+  26.784%{translate:38.76em 13.36em}
+  30.652%{translate:38.63em 13.33em}
+  34.611%{translate:38.5em 13.31em}
+  38.825%{translate:38.36em 13.28em}
+  43.352%{translate:38.23em 13.25em}
+  48.274%{translate:38.1em 13.22em}
+  53.716%{translate:37.97em 13.2em}
+  59.89%{translate:37.83em 13.17em}
+  67.206%{translate:37.7em 13.14em}
+  76.718%{translate:37.57em 13.11em}
+  97.053%{translate:37.44em 13.09em}
+  100%{translate:37.44em 13.09em}
+}
+
+@keyframes marble-11-halt {
+  0%{translate:14.46em 1.06em}
+  1.112%{translate:14.39em .99em}
+  3.839%{translate:14.32em .91em}
+  6.645%{translate:14.25em .83em}
+  9.539%{translate:14.18em .76em}
+  12.529%{translate:14.1em .68em}
+  15.624%{translate:14.03em .61em}
+  18.837%{translate:13.96em .53em}
+  22.183%{translate:13.89em .46em}
+  25.679%{translate:13.82em .38em}
+  29.348%{translate:13.75em .3em}
+  33.219%{translate:13.67em .23em}
+  37.328%{translate:13.6em .15em}
+  41.726%{translate:13.53em .08em}
+  46.484%{translate:13.46em 0em}
+  51.709%{translate:13.39em .08em}
+  57.581%{translate:13.32em .15em}
+  64.411%{translate:13.25em .23em}
+  72.91%{translate:13.17em .3em}
+  85.817%{translate:13.1em .38em}
+  100%{translate:13.1em .38em}
+}
+
+@keyframes marble-12-halt {
+  0%{translate:16.14em 17.74em}
+  .879%{translate:16.16em 17.93em}
+  3.611%{translate:16.17em 18.11em}
+  6.423%{translate:16.18em 18.3em}
+  9.322%{translate:16.19em 18.49em}
+  12.317%{translate:16.21em 18.67em}
+  15.418%{translate:16.22em 18.86em}
+  18.637%{translate:16.23em 19.05em}
+  21.989%{translate:16.24em 19.23em}
+  25.491%{translate:16.26em 19.42em}
+  29.167%{translate:16.27em 19.61em}
+  33.044%{translate:16.28em 19.79em}
+  37.159%{translate:16.29em 19.98em}
+  41.564%{translate:16.31em 20.17em}
+  46.329%{translate:16.32em 20.35em}
+  51.561%{translate:16.33em 20.54em}
+  57.43%{translate:16.34em 20.35em}
+  64.212%{translate:16.35em 20.17em}
+  72.625%{translate:16.37em 19.98em}
+  85.234%{translate:16.38em 19.8em}
+  100%{translate:16.38em 19.8em}
+}
+
+@keyframes spin-halt-7 {
+  0%{background-position-x:-1em}
+  1.045%{background-position-x:-2em}
+  4.648%{background-position-x:-3em}
+  8.392%{background-position-x:-4em}
+  12.296%{background-position-x:-5em}
+  16.382%{background-position-x:-6em}
+  20.678%{background-position-x:-7em}
+  25.22%{background-position-x:0}
+  30.057%{background-position-x:-1em}
+  35.254%{background-position-x:-2em}
+  40.907%{background-position-x:-3em}
+  47.161%{background-position-x:-4em}
+  54.262%{background-position-x:-5em}
+  62.69%{background-position-x:-6em}
+  73.694%{background-position-x:-7em}
+  100%{background-position-x:-7em}
+}
+
+@keyframes spin-halt-8 {
+  0%{background-position-x:-3em}
+  2.061%{background-position-x:-4em}
+  6.234%{background-position-x:-5em}
+  10.602%{background-position-x:-6em}
+  15.194%{background-position-x:-7em}
+  20.05%{background-position-x:0}
+  25.22%{background-position-x:-1em}
+  30.776%{background-position-x:-2em}
+  36.818%{background-position-x:-3em}
+  43.502%{background-position-x:-4em}
+  51.092%{background-position-x:-5em}
+  60.1%{background-position-x:-6em}
+  71.858%{background-position-x:-7em}
+  100%{background-position-x:-7em}
+}
+
+@keyframes spin-halt-9 {
+  0%{background-position-x:-5em}
+  5.174%{background-position-x:-6em}
+  10.044%{background-position-x:-7em}
+  15.194%{background-position-x:0}
+  20.678%{background-position-x:-1em}
+  26.57%{background-position-x:-2em}
+  32.978%{background-position-x:-3em}
+  40.067%{background-position-x:-4em}
+  48.116%{background-position-x:-5em}
+  57.668%{background-position-x:-6em}
+  70.134%{background-position-x:-7em}
+  100%{background-position-x:-7em}
+}
+
+@keyframes spin-halt-10 {
+  0%{background-position-x:-6em}
+  5.174%{background-position-x:-7em}
+  10.602%{background-position-x:0}
+  16.382%{background-position-x:-1em}
+  22.592%{background-position-x:-2em}
+  29.346%{background-position-x:-3em}
+  36.818%{background-position-x:-4em}
+  45.301%{background-position-x:-5em}
+  55.368%{background-position-x:-6em}
+  68.504%{background-position-x:-7em}
+  100%{background-position-x:-7em}
+}
+
+@keyframes spin-halt-12 {
+  0%{background-position-x:-7em}
+  2.061%{background-position-x:0}
+  8.392%{background-position-x:-1em}
+  15.194%{background-position-x:-2em}
+  22.592%{background-position-x:-3em}
+  30.776%{background-position-x:-4em}
+  40.067%{background-position-x:-5em}
+  51.092%{background-position-x:-6em}
+  65.475%{background-position-x:-7em}
+  100%{background-position-x:-7em}
+}
+
+@keyframes life-halt {
+  0%{background-position:-20px -180px,0 -180px}
+  2.061%{background-position:-20px -360px,0 -360px}
+  10.602%{background-position:-20px -540px,0 -540px}
+  20.05%{background-position:-10px 0,0 0}
+  30.776%{background-position:-10px -180px,0 -180px}
+  43.502%{background-position:-10px -360px,0 -360px}
+  60.1%{background-position:-10px -540px,0 -540px}
+  100%{background-position:-10px -540px,0 -540px}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.post-head) :is(.sidebar h2, .title p, .switch .caption)::before {
+    animation: life-halt 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(1) {
+    animation: marble-1-halt 2.5s step-end forwards,
+               spin-halt-8 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(2) {
+    animation: marble-2-halt 2.5s step-end forwards,
+               spin-halt-9 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(3) {
+    animation: marble-3-halt 2.5s step-end forwards,
+               spin-halt-8 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(4) {
+    animation: marble-4-halt 2.5s step-end forwards,
+               spin-halt-7 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(5) {
+    animation: marble-5-halt 2.5s step-end forwards,
+               spin-halt-10 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(6) {
+    animation: marble-6-halt 2.5s step-end forwards,
+               spin-halt-9 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(7) {
+    animation: marble-7-halt 2.5s step-end forwards,
+               spin-halt-8 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(8) {
+    animation: marble-8-halt 2.5s step-end forwards,
+               spin-halt-12 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(9) {
+    animation: marble-9-halt 2.5s step-end forwards,
+               spin-halt-8 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(10) {
+    animation: marble-10-halt 2.5s step-end forwards,
+               spin-halt-9 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(11) {
+    animation: marble-11-halt 2.5s step-end forwards,
+               spin-halt-10 2.5s step-end forwards;
+  }
+
+  :root:has(.post-head) .marbles i:nth-child(12) {
+    animation: marble-12-halt 2.5s step-end forwards,
+               spin-halt-8 2.5s step-end forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marbles i:nth-child(n) {
+    animation-play-state: paused;
+  }
+}
