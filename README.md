@@ -1,1 +1,3 @@
-# blog
+# Blog
+
+See README.txt
