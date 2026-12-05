@@ -1,15 +1,17 @@
 :root {
-  /* Day or night. Of the two switches below, the one set to initial is
-     on: a pair var(--day, a) var(--night, b) comes out as a by day and
-     b by night, because a var() whose switch is a mere space adds
-     nothing. The media queries after this block flip them. */
+  /* Theme switch. One of the two properties below is `initial` and the
+     other is a single space. In a pair var(--day, a) var(--night, b), a
+     property set to `initial` makes its var() use the fallback, while one
+     set to a space adds nothing, so the pair resolves to a in the light
+     theme and to b in the dark one. The media queries after this block
+     swap the two values. */
   --day: initial;
   --night: ;
 
   color-scheme: var(--day, light) var(--night, dark);
 
-  /* The night palette is the one dark pages had before dark mode was a
-     setting: black paper, a deep purple ground, silver text, gold links. */
+  /* Colours, light theme first. The dark theme has black paper on a deep
+     purple background, light grey text and gold links. */
   --ground:  var(--day, #dcf)    var(--night, #306);  /* behind the page */
   --paper:   var(--day, #fff)    var(--night, #000);
   --panel:   var(--day, #f6f2fc) var(--night, #000);
@@ -22,36 +24,37 @@
   --link:    var(--day, #33c)    var(--night, #fc0);
   --visited: var(--day, #93c)    var(--night, #c9f);
   --hover:   var(--day, #c06)    var(--night, #f6c);
-  --marked:  var(--day, #fcf)    var(--night, #606);  /* a target */
+  --marked:  var(--day, #fcf)    var(--night, #606);  /* :target highlight */
   --select:  var(--day, #dcf)    var(--night, #639);
   --code:    var(--day, #eef)    var(--night, #306);
   --sheen:   var(--day, rgb(255 255 255 / 0.4)) var(--night, rgb(255 255 255 / 0.12));
   --stripe:  var(--day, rgb(255 255 255 / 0.55)) var(--night, rgb(255 255 255 / 0.09));  /* the pinstripes */
-  --shadow:  var(--day, rgb(51 0 102 / 0.3))   var(--night, rgb(0 0 0 / 0.6));   /* under the page */
+  --shadow:  var(--day, rgb(51 0 102 / 0.3))   var(--night, rgb(0 0 0 / 0.6));   /* drop shadow of the page */
   --gel: linear-gradient(#a983da, #9264cd 50%, #8453c2 50%, #8d5dc8);
-  --glint: inset 0 1px rgb(255 255 255 / 0.35);  /* the bright top edge of a gel */
+  --glint: inset 0 1px rgb(255 255 255 / 0.35);  /* highlight along the top edge of a gel bar */
 
-  /* Glass, the way Windows Vista and 7 drew it: whatever is behind,
-     blurred and tinted; a white rim just inside the edge; and a glow
-     behind the words on it, so that they stay easy to read over
-     anything. The header and the
-     sidebar's boxes are the same glass, with the marbles rolling by behind. */
+  /* Glass in the style of Windows Vista and 7: the content behind it is
+     blurred and tinted, a thin white rim runs just inside the edge, and
+     text on it has a glow so that it stays readable on any background.
+     The header and the sidebar boxes use this glass, and the marbles are
+     visible through it. */
   --glass:   var(--day, rgb(228 216 255 / 0.55)) var(--night, rgb(51 0 102 / 0.6));
   --frost:   blur(3px) saturate(1.5);
   --rimlight: inset 0 0 0 1px var(--day, rgb(255 255 255 / 0.6)) var(--night, rgb(255 255 255 / 0.15));
-  --halo:    var(--day, #fff) var(--night, #000);   /* the glow behind words */
+  --halo:    var(--day, #fff) var(--night, #000);   /* glow behind text on glass */
 
-  /* Type. Humanist faces that came with the computers of the 2000s:
-     Lucida Grande on Mac OS X, Segoe UI on Vista and 7, Tahoma on XP,
-     and Palatino on both. Each list ends in a near match for Linux. */
+  /* Typefaces. Humanist fonts that shipped with the operating systems of
+     the 2000s: Lucida Grande on Mac OS X, Segoe UI on Windows Vista and 7,
+     Tahoma on XP, and Palatino on both Mac and Windows. Each list ends
+     with a close equivalent for Linux. */
   --sans: "Lucida Grande", "Segoe UI", Tahoma, Ubuntu, "Noto Sans", sans-serif;
   --serif: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", P052, serif;
   --mono: Monaco, Consolas, "Lucida Console", "DejaVu Sans Mono", monospace;
 }
 
-/* Night follows the device, and a flipped page (<html class="flip">, the
-   twin the build writes of every page) turns whichever it is into the
-   other. Paper is never dark, so only screens. */
+/* The theme follows the device setting, and a twin page (<html
+   class="flip">, written by the build for every page) shows the opposite
+   theme. Print is always light, so these rules apply to screens only. */
 @media screen and (prefers-color-scheme: light) {
   :root.flip {
     --day: ;
@@ -71,8 +74,8 @@
   }
 }
 
-/* Behind the page, pinstripes two pixels thick and four apart, like the
-   windows of Mac OS X before it went brushed metal. */
+/* Background around the page: horizontal pinstripes, 2px thick and 4px
+   apart, as in the window backgrounds of early Mac OS X. */
 html {
   background: repeating-linear-gradient(transparent 0 4px, var(--stripe) 4px 6px) var(--ground);
   scrollbar-color: #96c var(--day, #eef) var(--night, #000);
@@ -113,8 +116,8 @@ summary:focus-visible {
 }
 
 
-/* The paper is under the columns only, so that the header can be glass:
-   tinted, but clear enough to see the marbles roll by behind it. */
+/* The paper covers only the columns, so the header can be glass: tinted,
+   but transparent enough for the marbles behind it to show. */
 #page {
   max-width: 960px;
   margin: 0 auto;
@@ -136,7 +139,7 @@ summary:focus-visible {
   backdrop-filter: var(--frost);
 }
 
-/* The gloss on the glass. */
+/* Gloss: a white gradient over the upper part of the header. */
 #header::after {
   content: "";
   position: absolute;
@@ -181,15 +184,14 @@ h1 a:visited {
 }
 
 
-/* The switch between day and night: a link from a page to its twin with
-   the lights the other way round, drawn as a little window onto the
-   weather. A twin's links lead to other twins, so the lights stay as they
-   are set from page to page, with no script to remember them. Arriving by
-   the switch (#lights) plays the sunset (or the sunrise) four frames at a
-   time, like a GIF. */
+/* The theme switch: a link from a page to its twin in the other theme,
+   shown as a small pixel-art picture of a house (see lights.exs). A twin's
+   links lead to other twins, so the theme stays the same from page to page
+   without a script to store it. Following the switch (#lights) plays the
+   four frames between day and night as a stepped animation. */
 
 .switch {
-  --px: 2px;  /* one pixel of the picture */
+  --px: 2px;  /* size of one pixel of the picture */
   position: relative;
   z-index: 1;  /* above the gloss */
   flex: none;
@@ -199,7 +201,7 @@ h1 a:visited {
   background: var(--paper);
   text-decoration: none;
   cursor: pointer;
-  scroll-margin-top: 9999px;  /* arriving at #lights stays at the top */
+  scroll-margin-top: 9999px;  /* following #lights does not scroll the page */
 }
 
 .switch:hover {
@@ -209,7 +211,7 @@ h1 a:visited {
 .switch::after {
   content: "";
   position: absolute;
-  inset: -6px;  /* a little more to tap than to see */
+  inset: -6px;  /* touch target larger than the visible switch */
 }
 
 .switch::before {
@@ -226,7 +228,7 @@ h1 a:visited {
   animation: lights 0.8s steps(4, jump-start);
 }
 
-/* From the frame the last page showed, the one the other way round. */
+/* Starts from the frame the previous page showed, in the opposite theme. */
 @keyframes lights {
   from {
     background-position-x: calc(var(--day, -128) var(--night, 0) * var(--px));
@@ -234,7 +236,7 @@ h1 a:visited {
 }
 
 .switch:active::before {
-  translate: 1px 1px;  /* pressed in */
+  translate: 1px 1px;  /* moves 1px when pressed */
 }
 
 .switch span {
@@ -246,9 +248,9 @@ h1 a:visited {
   white-space: nowrap;
 }
 
-/* The caption under the window, on the same gel as the line under the
-   name. Screen readers already have the span above, so it is hidden
-   from them. */
+/* The caption under the picture uses the same gel as the line under the
+   name. Screen readers already announce the span above, so the caption is
+   hidden from them. */
 .switch {
   display: flex;
   flex-direction: column;
@@ -257,7 +259,7 @@ h1 a:visited {
 
 .switch .caption {
   align-self: stretch;
-  margin: 3px -3px -3px;  /* out to the frame, over the padding */
+  margin: 3px -3px -3px;  /* negative margins cancel the switch's padding */
   padding: 1px 3px 2px;
   border-top: 1px solid var(--rim);
   background: var(--gel);
@@ -278,29 +280,29 @@ h1 a:visited {
 }
 
 
-/* Columns. The tabs hang off the left edge of this box, so it is never
-   shorter than they are: --tabs is how many there are. */
+/* Columns. The tabs are attached to the left edge of this box, so the box
+   must be at least as tall as the tabs; --tabs is their number. */
 
-/* The paper. The sidebar's boxes are glass, so the paper has a hole
-   under each one. It is laid in three parts: a band just inside the
-   edge of the columns (the box shadow below); everything in #content
-   but the sidebar, painted by the sidebar's own shadow and cut off at
-   the edge of #content; and the gap under each box, painted by that
-   box's shadow (see .sidebar section). A flex item paints after the
-   text before it, so everything else in #content (the main column, the
-   crumbs on a post) is lifted above that paper with position: relative. */
+/* The paper. The sidebar boxes are glass, so the paper needs a hole under
+   each of them. It is painted in three parts: a band just inside the edge
+   of the columns (the inset box shadow below); all of #content except the
+   sidebar, painted by the sidebar's own large shadow and clipped at the
+   edge of #content; and the gap under each box, painted by that box's
+   shadow (see .sidebar section). A flex item paints after the text that
+   precedes it, so the rest of #content (the main column, the breadcrumbs
+   on a post) gets position: relative to stay above the paper. */
 #columns {
   --tabs: 2;
   --gutter: 25px;
   position: relative;
-  display: flow-root;  /* so that a first margin inside cannot move the tabs */
+  display: flow-root;  /* prevents margin collapse, which would shift the tabs */
   min-height: calc(var(--tabs) * 117px + 20px);
   padding: 0 var(--gutter) var(--gutter);
   box-shadow: inset 0 0 0 var(--gutter) var(--paper);
 }
 
 #content {
-  min-height: calc(var(--tabs) * 117px + 20px);  /* all the way down */
+  min-height: calc(var(--tabs) * 117px + 20px);  /* as tall as the tabs */
   overflow: clip;
 }
 
@@ -330,7 +332,8 @@ h1 a:visited {
 }
 
 
-/* Tabs. --out says how far a tab is pulled out: 1 for the open one. */
+/* Tabs. --out sets how far a tab extends from the page edge: 0 when
+   closed, 0.4 on hover and 1 when open. */
 
 .tabs {
   position: absolute;
@@ -340,7 +343,7 @@ h1 a:visited {
   flex-direction: column;
   align-items: flex-end;
   gap: 5px;
-  margin-right: 3px;  /* past the page's border */
+  margin-right: 3px;  /* outside the page's 3px border */
 }
 
 .tabs a {
@@ -397,15 +400,15 @@ h1 a:visited {
 }
 
 
-/* The two sheets. The blog shows unless the archive, or something in it
-   such as a folder, is the target of the address. The swap is instant, so
-   the browser always scrolls to the right place. */
+/* The two sheets. The blog is visible unless the archive, or something in
+   it such as a folder, is the :target of the URL. The change between them
+   is immediate, so the browser always scrolls to the correct position. */
 
 .sheet {
   display: flow-root;
   margin: 0 -2px;
   padding: 0 2px;
-  scroll-margin-top: 9999px;  /* a tab takes you to the top of the page */
+  scroll-margin-top: 9999px;  /* following a tab link keeps the page at the top */
 }
 
 #archive,
@@ -433,11 +436,11 @@ h1 a:visited {
   --out: 1;
 }
 
-/* Movement. The sheet that comes up is uncovered from the tab side, with
-   a line for the edge of the page as it lands; that line rests just
-   outside the sheet, where the clip hides it. Nothing moves until the
-   pointer or the keyboard is on the page, so that arriving at
-   index.html#archive from elsewhere does not start with a wipe. */
+/* Transition. The new sheet is revealed from the tab side with a
+   clip-path wipe, and a vertical line marks the moving edge; at rest the
+   line sits just outside the sheet, where the clip hides it. Transitions
+   are enabled only while the pointer or the keyboard focus is on the page,
+   so opening index.html#archive from another page shows no wipe. */
 @media screen and (prefers-reduced-motion: no-preference) {
   .sheet {
     position: relative;
@@ -487,7 +490,7 @@ h1 a:visited {
   }
 }
 
-/* A browser without :has() gets both sheets, one under the other. */
+/* Browsers without :has() show both sheets, one below the other. */
 @supports not selector(:has(a)) {
   #archive {
     height: auto;
@@ -627,7 +630,7 @@ h1 a:visited {
 }
 
 .tree li {
-  scroll-margin-top: 33vh;  /* a folder that is linked to lands a third of the way down */
+  scroll-margin-top: 33vh;  /* a linked folder is scrolled to a third of the viewport height */
 }
 
 .tree ul > li {
@@ -741,7 +744,7 @@ h1 a:visited {
   padding: 0 10px 10px;
   border: 1px solid var(--rim);
   background: var(--glass);
-  box-shadow: var(--rimlight), 0 12px var(--paper);  /* the paper in the gap below */
+  box-shadow: var(--rimlight), 0 12px var(--paper);  /* paints the paper in the gap below the box */
   -webkit-backdrop-filter: var(--frost);
   backdrop-filter: var(--frost);
   text-shadow: 0 0 2px var(--halo), 0 0 6px var(--halo);
@@ -764,17 +767,18 @@ h1 a:visited {
   text-shadow: 0 -1px rgb(51 0 102 / 0.5);
 }
 
-/* The Game of Life runs behind the gel bars: the headings, the line under
-   the name and the caption of the switch. Each bar is a slot onto the
-   same field, a strip as tall as the bar: --lane is how far down the
-   field the strip starts (the default is the spaceships' lane), and
-   --shift slides the slot along, so that no two bars show the same ships
-   at the same time. Drawn white and faint, so the words stay easy to
-   read. The animations are on the second rule alone, at its top level,
-   because halt.py and halt.exs read them from there under this selector. */
+/* A Game of Life animation runs behind the gel bars: the sidebar
+   headings, the line under the name and the switch caption. Every bar
+   shows a strip of one shared pattern, as tall as the bar: --lane is the
+   vertical offset of the strip in the pattern (by default the lane with
+   the spaceships), and --shift moves it horizontally, so that no two bars
+   show the same ships at the same moment. The pattern is drawn in faint
+   white to keep the text readable. The animations are declared only in
+   the second rule, at the top level, because halt.py and halt.exs read
+   them from that rule. */
 :is(.sidebar h2, .title p, .switch .caption) {
   position: relative;
-  z-index: 0;  /* a layer of its own, so what runs behind stays under the words */
+  z-index: 0;  /* own stacking context, so the animation stays behind the text */
   overflow: hidden;
 }
 
@@ -791,30 +795,31 @@ h1 a:visited {
   animation: life 0.8s steps(4) infinite, fly 56s steps(70) infinite;
   filter: brightness(0) invert(1);
   opacity: 0.3;
-  mask-image: var(--dither, none);  /* set while a post dissolves it in */
-  mask-size: 20px;                  /* four cells */
+  mask-image: var(--dither, none);  /* dither mask, set during the fade-in on post pages */
+  mask-size: 20px;                  /* four cells of the pattern */
 }
 
-/* The two spaceships in the lane are 350px apart, so the slots are
-   spread over 350px, in an order that does not look like a staircase. */
+/* The two spaceships in the lane are 350px apart, so the shifts of the
+   sidebar boxes are spread over 350px, in an irregular order so that
+   neighbouring boxes do not form a diagonal. */
 .sidebar section:nth-child(6n + 2) { --shift: 175px; }
 .sidebar section:nth-child(6n + 3) { --shift: 58px; }
 .sidebar section:nth-child(6n + 4) { --shift: 233px; }
 .sidebar section:nth-child(6n + 5) { --shift: 116px; }
 .sidebar section:nth-child(6n + 6) { --shift: 291px; }
 
-/* The line under the name carries the ships alone, in its middle, which
-   stays right when a narrow screen breaks the line in two. (The ships'
-   lane is 25px tall.) */
+/* The line under the name shows only the ships, centred vertically, which
+   stays correct when a narrow screen wraps the line. The ships' lane is
+   25px tall. */
 .title p {
   --field: var(--ships);
   --lane: calc(12.5px - 50%);
   --shift: 300px;
 }
 
-/* The caption is too short for a spaceship, so it gets the still lifes'
-   lane instead, slid along until a blinker (the one at 565px) blinks in
-   the gap between the two words. */
+/* The caption is too short for a spaceship, so it shows the lane with
+   still lifes instead, shifted so that the blinker at 565px sits in the
+   gap between the two words. */
 .switch .caption {
   --lane: 34px;
   --shift: 534px;
@@ -836,9 +841,9 @@ h1 a:visited {
   }
 }
 
-/* A little picture before each heading, the way every sidebar had one,
-   above the Game of Life. A box not listed here simply goes without.
-   Paper gets plain headings. */
+/* A small icon before each sidebar heading, drawn above the Game of Life.
+   Boxes not listed here have no icon, and printed headings have none
+   either. */
 @media screen {
   #about     { --icon: var(--icon-about); }
   #contact   { --icon: var(--icon-mail); }
@@ -994,14 +999,14 @@ h1 a:visited {
 /* A post */
 
 .crumbs {
-  position: relative;  /* above the paper the sidebar paints, like .primary */
+  position: relative;  /* position: relative for the same reason as .primary */
   margin: 18px 0 0;
   color: var(--muted);
   font-size: 0.923em;
 }
 
 .crumbs + .cols .sidebar {
-  margin-top: 21px;  /* level with the top of the title's letters */
+  margin-top: 21px;  /* aligned with the top of the title's letters */
 }
 
 .post {
@@ -1103,7 +1108,7 @@ h1 a:visited {
   margin: 4px 0 0;
 }
 
-/* A task list: the checkbox stands where the bullet would. */
+/* Task lists: the checkbox replaces the bullet. */
 .text li:has(> input[type="checkbox"], > p:first-child > input[type="checkbox"]) {
   list-style: none;
 }
@@ -1141,7 +1146,7 @@ h1 a:visited {
 }
 
 .text sup {
-  line-height: 0;  /* a footnote mark must not push its line down */
+  line-height: 0;  /* footnote marks must not increase the line height */
 }
 
 .text :not(pre) > code {
@@ -1194,7 +1199,7 @@ h1 a:visited {
   border-color: var(--hover);
 }
 
-/* The caption takes the picture's width instead of widening the frame. */
+/* The caption wraps at the picture's width and never widens the figure. */
 .text figcaption {
   width: 0;
   min-width: 100%;
@@ -1355,15 +1360,15 @@ h1 a:visited {
   }
 
   .switch {
-    --px: 1px;  /* so the name still fits on one line beside it */
-    width: min-content;  /* the window's width, or the longest word's */
+    --px: 1px;  /* smaller picture, so the name still fits on one line next to it */
+    width: min-content;  /* the picture's width, or the longest word's if that is wider */
   }
 
   .switch .caption {
     padding: 1px 0 2px;
     font-size: 9px;
     line-height: 10px;
-    white-space: normal;  /* "Toggle" over "Mode", as narrow as the window */
+    white-space: normal;  /* "Toggle" above "Mode", no wider than the picture */
   }
 
   h1 {
@@ -1385,7 +1390,8 @@ h1 a:visited {
 }
 
 
-/* Print, and the print preview a post opens with its printer button */
+/* Print styles, also used by the preview that the print button of a post
+   opens */
 
 .print-note {
   display: none;
@@ -1536,7 +1542,7 @@ h1 a:visited {
 
 @media screen {
   :root:has(#print:target) {
-    --day: initial;  /* the preview is of paper, so it is always day */
+    --day: initial;  /* the preview shows the printed page, so it always uses the light theme */
     --night: ;
     background: #fff;
 
@@ -1642,7 +1648,8 @@ h1 a:visited {
 }
 
 
-/* Drawn parts: data, not meant to be edited by hand. */
+/* Images as SVG data URIs. They are data and not meant to be edited by
+   hand; --icon-lights is generated by lights.exs. */
 
 :root {
   --ships: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='720'%3E%3Cpath fill='%2396c' d='M60 0h4v4h-4zm15 0h4v4h-4zm345 0h4v4h-4zm15 0h4v4h-4zm-355 5h4v4h-4zm360 0h4v4h-4zm-380 5h4v4h-4zm20 0h4v4h-4zm340 0h4v4h-4zm20 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-210 45h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm-370 5h4v4h-4zm25 0h4v4h-4zm335 0h4v4h-4zm20 0h4v4h-4zm-350 5h4v4h-4zm355 0h4v4h-4zm-385 5h4v4h-4zm30 0h4v4h-4zm330 0h4v4h-4zm25 0h4v4h-4zm-380 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm335 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-530 105h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm5 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm340 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm-380 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-370 5h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm5 0h4v4h-4zm-190 50h4v4h-4zm5 0h4v4h-4zm350 0h4v4h-4zm5 0h4v4h-4zm-380 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm330 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm-385 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm335 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-530 100h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-380 5h4v4h-4zm20 0h4v4h-4zm340 0h4v4h-4zm20 0h4v4h-4zm-360 5h4v4h-4zm360 0h4v4h-4zm-380 5h4v4h-4zm15 0h4v4h-4zm345 0h4v4h-4zm15 0h4v4h-4zm-210 50h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm335 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-385 5h4v4h-4zm30 0h4v4h-4zm330 0h4v4h-4zm25 0h4v4h-4zm-355 5h4v4h-4zm355 0h4v4h-4zm-385 5h4v4h-4zm25 0h4v4h-4zm335 0h4v4h-4zm20 0h4v4h-4zm-370 5h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm-520 90h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm5 0h4v4h-4zm-370 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm340 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm-370 5h4v4h-4zm5 0h4v4h-4zm355 0h4v4h-4zm5 0h4v4h-4zm-210 50h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm345 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-375 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm335 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm-380 5h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm330 0h4v4h-4zm5 0h4v4h-4zm5 0h4v4h-4zm10 0h4v4h-4zm5 0h4v4h-4zm-365 5h4v4h-4zm5 0h4v4h-4zm350 0h4v4h-4zm5 0h4v4h-4z'/%3E%3C/svg%3E");
@@ -1689,8 +1696,8 @@ h1 a:visited {
   height: 1em;
   font-size: calc(39 * var(--u));
   background: 0 0 / 8em 1em no-repeat;
-  mask-image: var(--dither, none);         /* set while a post dissolves them in */
-  mask-size: calc(4em / var(--art, 13));   /* four of the picture's pixels */
+  mask-image: var(--dither, none);         /* dither mask, set during the fade-in on post pages */
+  mask-size: calc(4em / var(--art, 13));   /* four pixels of the marble picture */
 }
 
 @media (orientation: portrait) {
@@ -2358,17 +2365,20 @@ h1 a:visited {
 
 
 /* The slow stop. On a post (a page with .post-head), the marbles and the
-   gel bars' Game of Life slow down and stand still, the way a GIF does on
-   a busy computer: the frames stay the same, they come further and
-   further apart, and then stop. They stop one frame short of where every
-   other page starts them, so leaving a post carries on from there rather
-   than jumping back. Made by halt.py from the animations above, so make
-   these again if those change. */
+   Game of Life in the gel bars decelerate and stop: the frames stay the
+   same, but the time between them grows until the motion ends. They stop
+   just before the state in which every other page starts them, so leaving
+   a post continues the motion forward. The keyframes from
+   @keyframes marble-1-halt to the end of the @media block that follows
+   them are generated by halt.exs (or halt.py) from the animations above,
+   so generate them again when those change. */
 
-/* Coming into a post, the marbles and the Game of Life cannot carry on
-   from the page before (no page can know how long the last one ran), so
-   they start over out of sight and dissolve in, a pixel at a time like an
-   old GIF, while they slow down. Leaving a post they simply carry on. */
+/* When a post opens, the marbles and the Game of Life cannot continue
+   from the state of the previous page, because a page cannot know how long
+   the previous one was open. They restart hidden and fade in through a
+   dither mask, a few pixels at a time, while they decelerate. Leaving a
+   post needs no fade, because the next page continues from the stopped
+   state. */
 
 @keyframes dissolve-in {
   0% { --dither: linear-gradient(#0000 0 0); }

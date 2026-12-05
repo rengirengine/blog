@@ -1,32 +1,36 @@
 defmodule Halt do
   @moduledoc """
-  The keyframes that bring the marbles and the Game of Life to a stop on a post.
+  Generates the CSS that stops the blog's background animations on post pages.
 
-  The page's animations are stepped (the marbles jump about 15 times a
-  second, the Game of Life ticks 5 times a second). To stop them the way a
-  GIF slows down, time itself is slowed: real time t is mapped to
-  s(t) = t - t^2 / (2T), whose speed falls from 1 to 0 over T seconds, so
-  the steps arrive further and further apart and then stop. The paths are
-  the marbles' own paths, bounces included, read from style.css.
+  The marbles and the Game of Life behind the page move in discrete steps.
+  On a post the interval between two steps grows until nothing moves any
+  more: screen time t is mapped to animation time s(t) = t - t^2 / (2T),
+  whose speed falls from 1 to 0 over T seconds. The marble paths, bounces
+  included, are read from style.css.
 
-  The stop covers the stretch just before the moment every other page starts
-  its animations at. A post leaves everything one frame short of where the
-  next page begins, so leaving a post carries on forward instead of jumping
-  back. Timings are read from the running animations in style.css, so run
-  this again after changing them.
+  The stop ends just before the state in which every other page starts the
+  animations, so leaving a post continues the motion forward.
 
-  Usage: elixir halt.exs style.css > halt.css
-  then put halt.css in place of the "slow stop" section of style.css.
+      elixir halt.exs style.css > halt.css
+
+  The output replaces the generated keyframes in the "slow stop" section of
+  style.css, and it has to be generated again whenever a marble path or
+  timing changes. The marble-halt repository has the same code split into
+  modules.
   """
 
-  # seconds from full speed to standstill
+  # Duration of the stop on screen, in seconds.
   @t 2.5
-  # the Game of Life's rule in style.css
+  # The pseudo-elements that carry the Game of Life background.
   @life ":is(.sidebar h2, .title p, .switch .caption)::before"
-  # the stop ends this long before the other pages start
+  # Every other page starts the animations in the same state. The stop ends
+  # 1 ms of animation time before that state, so going from a post to another
+  # page continues the motion forward.
   @gap 0.001
-  # halt time covered by the stop, and the step its changes are looked for in
+  # The speed falls linearly from 1 to 0 during @t, which means the stop
+  # covers only @t / 2 seconds of the original animation.
   @stop @t / 2
+  # Sampling step, in animation time, for the search for state changes.
   @ds 0.0005
 
   def main([path]), do: path |> File.read!() |> css() |> IO.write()
@@ -36,7 +40,7 @@ defmodule Halt do
     System.halt(1)
   end
 
-  @doc "The replacement for the \"slow stop\" section of style.css."
+  @doc "Returns the keyframes and rules of the stop, computed from the contents of style.css."
   def css(style) do
     marbles = marbles(style)
     spins = marbles |> Enum.map(fn {_n, _path, spin} -> spin end) |> Enum.uniq() |> Enum.sort()
@@ -81,7 +85,8 @@ defmodule Halt do
 
   # Reading style.css
 
-  # {n, path timing, spin timing} for each marble rule, n = 1, 2, ...
+  # The marbles are the rules .marbles i:nth-child(1), (2), ... in style.css.
+  # The list ends at the first number without a rule.
   defp marbles(style) do
     Stream.iterate(1, &(&1 + 1))
     |> Enum.take_while(fn n -> Regex.match?(~r/^\.marbles i:nth-child\(#{n}\) \{/m, style) end)
@@ -91,15 +96,17 @@ defmodule Halt do
     end)
   end
 
-  # The body of the top-level rule for selector (not the indented ones).
+  # Body of the top-level rule for a selector. The pattern is anchored at the
+  # start of a line, so the indented copies inside @media blocks do not match.
   defp rule(style, selector) do
     [_, body] = Regex.run(~r/^#{Regex.escape(selector)} \{([^}]*)\}/m, style)
     body
   end
 
-  # Duration and start time of the animation called name in a rule body. The
-  # start is how far into the animation a page begins: minus the delay
-  # (0.0 - delay rather than -delay, so that no delay is never -0.0).
+  # {duration, start} of the named animation in an animation shorthand. A
+  # negative delay starts the loop part of the way through, so -2s gives a
+  # start of 2.0. The start is computed as 0.0 - delay because a delay of 0s
+  # would otherwise give -0.0.
   defp timing(name, body) do
     [_, entry] = Regex.run(~r/(?<![\w-])#{Regex.escape(name)} ([^,;]*)/, body)
 
@@ -109,7 +116,9 @@ defmodule Halt do
     end
   end
 
-  # [{offset, x, y, steps}] of a marble's path; steps is nil on the last one.
+  # Keyframes of a marble path as {offset, x, y, steps}, with the offset as a
+  # fraction. steps is the n of steps(n) on that keyframe, which applies until
+  # the next keyframe, or nil if the keyframe has none.
   defp keyframes(style, name) do
     [_, body] = Regex.run(~r/@keyframes #{Regex.escape(name)} \{(.*?)\n\}/s, style)
     frame = ~r/([\d.]+)%\{translate:([-\d.]+)em ([-\d.]+)em(?:;animation-timing-function:steps\((\d+)\))?\}/
@@ -125,7 +134,7 @@ defmodule Halt do
     end
   end
 
-  # CSS numbers can leave out the 0 before the point: ".5", "-.25".
+  # CSS numbers may omit the zero before the decimal point: ".5", "-.25".
   defp number("-" <> rest), do: -number(rest)
   defp number("." <> _ = s), do: number("0" <> s)
 
@@ -136,7 +145,9 @@ defmodule Halt do
 
   # The states
 
-  # Position on a path at progress p, with each interval's steps().
+  # Position of a marble at progress p (0 to 1) along its path. Between two
+  # keyframes it moves in n equal jumps, like steps(n) in CSS; the 1.0e-9
+  # absorbs floating-point error exactly at a step boundary.
   defp at([{o0, x0, y0, n}, {o1, x1, y1, _} = next | rest], p) do
     if o0 <= p and p < o1 do
       q = (p - o0) / (o1 - o0)
@@ -149,13 +160,14 @@ defmodule Halt do
 
   defp at([{_offset, x, y, _steps}], _p), do: {x, y}
 
-  # Which of n steps a looping animation shows at time v.
+  # Frame index (0 to n - 1) of a looping steps(n) animation at time v.
   defp step(v, duration, n) do
     x = v / duration
     Integer.mod(floor(n * (x - Float.floor(x)) + 1.0e-9), n)
   end
 
-  # Animation time at halt time s, for an animation that pages start at start.
+  # Animation time at moment s of the stop. Over the stop it runs from
+  # start - @gap - @t / 2 to start - @gap.
   defp clock(start), do: fn s -> start - @gap - @t / 2 + s end
 
   defp path_state(keyframes, duration, start) do
@@ -165,7 +177,8 @@ defmodule Halt do
       a = clock.(s)
       i = floor(a / duration)
       f = (a - i * duration) / duration
-      # alternate-reverse: even runs go back
+      # The marbles use alternate-reverse, so passes with an even index,
+      # the first one included, run backwards.
       at(keyframes, if(rem(i, 2) == 0, do: 1 - f, else: f))
     end
   end
@@ -181,7 +194,10 @@ defmodule Halt do
 
     fn s ->
       ships = step(fly.(s), fly_duration, 70)
-      # the tile repeats every 700px
+      # The fly animation loops every 70 steps (10px each), so step 69 is the
+      # same picture as step -1. Steps past the middle are written as
+      # negative offsets. The Game of Life itself has four generations,
+      # stacked 180px apart in the background image.
       ships = if ships <= 35, do: ships, else: ships - 70
       {10 * ships, -180 * step(life.(s), life_duration, 4)}
     end
@@ -189,9 +205,12 @@ defmodule Halt do
 
   # Slowed time
 
+  # Inverse of s(t) = t - t^2 / (2T): the screen time t at which the stop has
+  # covered s seconds of animation.
   defp real_time(s), do: @t - :math.sqrt(max(@t * @t - 2 * @t * s, 0))
 
-  # [{real time, state}] for the start and every change until standstill.
+  # Walks through the stop in steps of @ds and returns {screen time, state}
+  # for every change of state. Each change is located exactly by bisection.
   defp changes(state), do: changes(state, 0.0, [{0.0, state.(0.0)}])
 
   defp changes(state, s, [{t0, current} | done] = out) when s < @stop do
@@ -202,7 +221,9 @@ defmodule Halt do
         hi = moment(state, current, s, s2, 40)
         t = real_time(hi)
 
-        # same moment, or before the first paint
+        # A browser cannot show two changes less than 1 ms apart, or any
+        # change in the first 17 ms (one frame at 60 Hz), so these are merged
+        # and the later state is kept.
         if t - t0 < 0.001 or t < 0.017,
           do: [{t0, state.(hi)} | done],
           else: [{t, state.(hi)} | out]
@@ -215,7 +236,8 @@ defmodule Halt do
 
   defp changes(_state, _s, out), do: Enum.reverse(out)
 
-  # Bisection for the exact moment the state stops being current.
+  # Bisection for the moment the state changes between lo and hi. Forty
+  # halvings of @ds leave an error far below a microsecond.
   defp moment(_state, _current, _lo, hi, 0), do: hi
 
   defp moment(state, current, lo, hi, n) do
@@ -228,6 +250,9 @@ defmodule Halt do
 
   # Writing CSS
 
+  # One @keyframes block. The animations run with step-end, so every keyframe
+  # holds its state until the next one. If the last change comes before 100%,
+  # the final state is repeated there.
   defp emit(name, frames, format) do
     {last_t, last} = List.last(frames)
     lines = for {t, state} <- frames, do: "  #{pct(t)}%{#{format.(state)}}"
@@ -235,11 +260,15 @@ defmodule Halt do
     Enum.join(["@keyframes #{name} {" | lines] ++ ["}"], "\n")
   end
 
+  # Every distinct {period, start} pair among the spinning marbles gets its own
+  # keyframes, and the name encodes both numbers.
   defp spin_name({period, start}) do
     suffix = if start == 0, do: "", else: "-#{round_to(start * 100, 0)}"
     "spin-halt-#{round_to(period * 10, 0)}" <> suffix
   end
 
+  # The formatters below write numbers the way the rest of style.css does:
+  # no trailing zeros and no zero before the decimal point (.5em, 12.5%).
   defp pct(t) do
     case trim_zeros(fixed(t / @t * 100, 3)) do
       "0." <> rest -> "." <> rest
@@ -261,15 +290,16 @@ defmodule Halt do
   defp px(0), do: "0"
   defp px(v), do: "#{v}px"
 
-  # T as Python's {:g} prints it (enough for a constant like 2.5).
+  # Prints T as Python's {:g} format does, which is enough for a constant
+  # such as 2.5.
   defp seconds(t) when t == trunc(t), do: Integer.to_string(trunc(t))
   defp seconds(t), do: Float.to_string(t)
 
   defp trim_zeros(s), do: s |> String.trim_trailing("0") |> String.trim_trailing(".")
 
-  # Rounding as Python does it: ties to even, on the float's exact value.
+  # Rounding and number formatting, compatible with Python
 
-  # x rounded to digits decimals; an integer for 0 digits.
+  # x rounded to digits decimal places, or an integer for 0 digits.
   defp round_to(x, 0), do: if(negative?(x), do: -scaled(x, 0), else: scaled(x, 0))
 
   defp round_to(x, digits) do
@@ -277,7 +307,7 @@ defmodule Halt do
     if negative?(x), do: -q, else: q
   end
 
-  # x with a fixed number of decimals, like Python's f"{x:.3f}".
+  # x as a string with a fixed number of decimals, like Python's f"{x:.3f}".
   defp fixed(x, digits) do
     q = scaled(x, digits)
     p = Integer.pow(10, digits)
@@ -285,7 +315,8 @@ defmodule Halt do
     if(negative?(x), do: "-", else: "") <> "#{div(q, p)}.#{fraction}"
   end
 
-  # |x| * 10^digits rounded to the nearest integer, ties to even.
+  # Rounds |x| * 10^digits to an integer, half to even, using the exact value
+  # of the float (Float.ratio/1) as Python does.
   defp scaled(x, digits) do
     {num, den} = Float.ratio(abs(x))
     whole = num * Integer.pow(10, digits)
@@ -294,7 +325,8 @@ defmodule Halt do
     if 2 * r > den or (2 * r == den and rem(q, 2) == 1), do: q + 1, else: q
   end
 
-  # The sign bit, so that -0.0 counts as negative.
+  # Reads the sign bit, so that -0.0 counts as negative and keeps its minus
+  # sign, as it does in Python.
   defp negative?(x) do
     <<sign::1, _::bitstring>> = <<x::float>>
     sign == 1

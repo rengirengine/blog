@@ -1,41 +1,42 @@
-"""The keyframes that bring the marbles and the Game of Life to a stop on a post.
+"""Generates the CSS that stops the blog's background animations on post pages.
 
-The page's animations are stepped (the marbles jump about 15 times a
-second, the Game of Life ticks 5 times a second). To stop them the way a
-GIF slows down, time itself is slowed: real time t is mapped to
-s(t) = t - t^2 / (2T), whose speed falls from 1 to 0 over T seconds, so
-the steps arrive further and further apart and then stop. The paths are
-the marbles' own paths, bounces included, read from style.css.
+The marbles and the Game of Life behind the page move in discrete steps.
+On a post the interval between two steps grows until nothing moves any
+more: screen time t is mapped to animation time s(t) = t - t^2 / (2T),
+whose speed falls from 1 to 0 over T seconds. The marble paths, bounces
+included, are read from style.css.
 
-The stop covers the stretch just before the moment every other page starts
-its animations at. A post leaves everything one frame short of where the
-next page begins, so leaving a post carries on forward instead of jumping
-back. Timings are read from the running animations in style.css, so run
-this again after changing them.
+The stop ends just before the state in which every other page starts the
+animations, so leaving a post continues the motion forward.
 
-Usage: python3 halt.py style.css > halt.css
-then put halt.css in place of the "slow stop" section of style.css.
+    python3 halt.py style.css > halt.css
+
+The output replaces the generated keyframes in the "slow stop" section of
+style.css, and it has to be generated again whenever a marble path or
+timing changes.
+halt.exs is a port of this script that formats every number the same way.
 """
 import math
 import re
 import sys
 
-T = 2.5          # seconds from full speed to standstill
-LIFE = ":is(.sidebar h2, .title p, .switch .caption)::before"  # the Game of Life's rule
-GAP = 0.001      # the stop ends this long before the other pages start
+T = 2.5          # duration of the stop on screen, in seconds
+LIFE = ":is(.sidebar h2, .title p, .switch .caption)::before"  # elements with the Game of Life
+GAP = 0.001      # the stop ends this much animation time before other pages begin
 
 css = open(sys.argv[1]).read()
 
 
 def rule(selector):
-    """The body of the top-level rule for selector (not the indented ones)."""
+    """Body of the top-level rule for selector; indented rules inside @media do not match."""
     return re.search(r"^%s \{([^}]*)\}" % re.escape(selector), css, re.M).group(1)
 
 
 def timing(name, body):
-    """Duration and start time of the animation called name in a rule body.
+    """(duration, start) of the named animation in a rule body.
 
-    The start is how far into the animation a page begins: minus the delay."""
+    The start is how far into its loop a page begins the animation, which is
+    the negated delay: a delay of -2s gives 2.0."""
     entry = re.search(r"(?<![\w-])%s ([^,;]*)" % re.escape(name), body).group(1)
     times = [float(v) for v in re.findall(r"(-?[\d.]+)s\b", entry)]
     return times[0], -(times[1] if len(times) > 1 else 0.0)
@@ -53,7 +54,7 @@ def keyframes(name):
 
 
 def at(kfs, p):
-    """Position on a path at progress p, with each interval's steps()."""
+    """Position at progress p (0 to 1) along a path, in steps(n) jumps between keyframes."""
     for j in range(len(kfs) - 1):
         o0, x0, y0, n = kfs[j]
         o1, x1, y1, _ = kfs[j + 1]
@@ -65,12 +66,12 @@ def at(kfs, p):
 
 
 def step(v, duration, n):
-    """Which of n steps a looping animation shows at time v."""
+    """Frame index (0 to n - 1) of a looping steps(n) animation at time v."""
     return math.floor(n * ((v / duration) % 1) + 1e-9) % n
 
 
 def before(start):
-    """Animation time at halt time s, for an animation that pages start at start."""
+    """Animation time at moment s of the stop, for an animation that pages begin at start."""
     return lambda s: start - GAP - T / 2 + s
 
 
@@ -81,7 +82,7 @@ def path_state(kfs, duration, start):
         a = clock(s)
         i = math.floor(a / duration)
         f = (a - i * duration) / duration
-        return at(kfs, 1 - f if i % 2 == 0 else f)   # alternate-reverse: even runs go back
+        return at(kfs, 1 - f if i % 2 == 0 else f)   # alternate-reverse: even-numbered passes run backwards
     return state
 
 
@@ -96,7 +97,7 @@ def life_state(life, fly):
 
     def state(s):
         ships = step(fly_clock(s), fly_dur, 70)
-        ships = ships if ships <= 35 else ships - 70   # the tile repeats every 700px
+        ships = ships if ships <= 35 else ships - 70   # the background tile repeats every 700px, i.e. 70 steps
         return (10 * ships, -180 * step(life_clock(s), life_dur, 4))
     return state
 
@@ -106,7 +107,7 @@ def real_time(s):
 
 
 def changes(state):
-    """(real time, state) for the start and every change until standstill."""
+    """(screen time, state) for the start and for every change until the motion stops."""
     end = T / 2
     out = [(0.0, state(0.0))]
     ds = 0.0005
@@ -114,7 +115,7 @@ def changes(state):
     while s < end:
         s2 = min(s + ds, end)
         if state(s2) != out[-1][1]:
-            lo, hi = s, s2        # find the exact moment of the change
+            lo, hi = s, s2        # bisection for the exact moment of the change
             for _ in range(40):
                 mid = (lo + hi) / 2
                 if state(mid) != out[-1][1]:
@@ -123,7 +124,7 @@ def changes(state):
                     lo = mid
             t = real_time(hi)
             if t - out[-1][0] < 0.001 or t < 0.017:
-                out[-1] = (out[-1][0], state(hi))   # same moment, or before the first paint
+                out[-1] = (out[-1][0], state(hi))   # too close to the previous change, or before the first frame
             else:
                 out.append((t, state(hi)))
         s = s2

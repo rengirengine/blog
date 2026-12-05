@@ -1,30 +1,41 @@
-# Builds the site into _site/: every Markdown file in a folder next to this
-# script becomes a post inside the page that index.html defines, and
-# index.html gets the latest posts, the recent ones and the archive.
+# Static site generator for the blog. Every Markdown file in a subfolder of
+# this directory becomes a post, rendered into the page layout of index.html,
+# and the lists on the home page are filled with the newest posts and the
+# archive. The finished site is written to _site/.
 #
 #     elixir build.exs
+#
+# The blog-builder repository has the same code split into one file per
+# module.
 
 defmodule Build do
-  @moduledoc false
+  @moduledoc """
+  Builds the whole site: copies the static files, converts every post into a
+  page, fills the lists on the home page and writes the Atom feed.
+  """
   alias Build.{Feed, Flip, Folder, Index, Layout, Names, Post, Text}
 
   @root __DIR__
   @out_name "_site"
-  # where the site is published; the feed needs full addresses
+  # Public address of the site. Feed entries need absolute links, so the feed
+  # is written only when this is set.
   @url "https://canarikan.com/"
-  # the Atom feed; set @url to "" to go without one
+  # File name of the Atom feed. With @url set to "" no feed is written.
   @feed "feed.xml"
-  # how many posts the feed carries
+  # Number of posts in the feed.
   @feed_posts 20
-  # how many posts the home page shows
+  # Number of posts on the home page.
   @front 5
-  # how many posts the "Recent posts" lists show
+  # Number of posts in the "Recent posts" lists.
   @recent 5
+  # Top-level files and folders that belong to the tooling, not to the site.
   @tooling ~w(node_modules venv __pycache__ package.json package-lock.json
               wrangler.toml wrangler.json wrangler.jsonc)
+  # Cloudflare Pages reads these two files from the root of the output, so
+  # they are published although their names start with an underscore.
   @cloudflare ~w(_headers _redirects)
-  # the scripts that build the site (and the old Python ones, if still
-  # around), which are not part of it
+  # Build scripts at the top level, including the older Python ones, are not
+  # published.
   @scripts ~w(.exs .py)
 
   def main do
@@ -100,8 +111,10 @@ defmodule Build do
 
   defp count(n, word), do: "#{n} #{word}" <> if(n == 1, do: "", else: "s")
 
-  # Every file to publish, as {source, path in the site}: the folder's own
-  # files first, then its subfolders', each in turn, all sorted by name.
+  # Every file to publish, as {source, path in the site}. A folder's own files
+  # come first and its subfolders after them, each sorted by name. Hidden
+  # files, names starting with "_" and symlinked folders are skipped, and so
+  # are the tooling, the scripts and any Markdown file at the top level.
   defp walk(dir, rel_dir) do
     at_root = rel_dir == ""
     {dirs, files} = dir |> File.ls!() |> Enum.split_with(&File.dir?(Path.join(dir, &1)))
@@ -140,8 +153,9 @@ defmodule Build do
 
   defp markdown?(name), do: name |> String.downcase() |> String.ends_with?([".md", ".markdown"])
 
-  # The posts in source order, leaving out drafts and second posts that would
-  # be written to the same page; and the drafts.
+  # Reads the posts in source order and returns {posts, drafts}. When two
+  # sources map to the same page (hello.md and hello.markdown both become
+  # hello.html), the first one is used and the second one is reported.
   defp read_posts(sources, ids, folders) do
     {posts, drafts, _seen} =
       Enum.reduce(sources, {[], [], %{}}, fn {source, rel}, {posts, drafts, seen} ->
@@ -156,7 +170,8 @@ defmodule Build do
                 {posts, drafts, seen}
 
               :error ->
-                # The source goes out too, for the "Download as Markdown" link.
+                # The Markdown source is published as well, for the download link on the
+                # post.
                 copy(source, Path.join(folders.out, rel))
                 {[post | posts], drafts, Map.put(seen, post.out, rel)}
             end
@@ -172,7 +187,7 @@ defmodule Build do
     error -> die("could not read #{rel}: #{Exception.message(error)}")
   end
 
-  # A copy that keeps the file's permissions and modification time.
+  # Copies a file and keeps its permission bits and modification time.
   defp copy(source, destination) do
     File.mkdir_p!(Path.dirname(destination))
     File.cp!(source, destination)
@@ -186,14 +201,17 @@ defmodule Build do
     File.write!(path, content)
   end
 
-  # A page and its twin with the lights the other way round (see Build.Flip).
+  # Writes a page together with its twin for the other theme (see Build.Flip).
   defp write_page(out, rel, html, pages) do
     Enum.each(Flip.pair(rel, html, pages), fn {path, page} -> write(Path.join(out, path), page) end)
   end
 end
 
 defmodule Build.Text do
-  @moduledoc "Escaping, character references, URL quoting and other small text helpers."
+  @moduledoc """
+  String helpers used across the generator: HTML escaping and unescaping, URL
+  encoding, sort keys and relative paths.
+  """
 
   def esc(s) do
     s |> String.replace("&", "&amp;") |> String.replace("<", "&lt;") |> String.replace(">", "&gt;")
@@ -201,11 +219,14 @@ defmodule Build.Text do
 
   def esc_attr(s), do: s |> esc() |> String.replace("\"", "&quot;")
 
-  @doc "The text of an HTML fragment: tags dropped, character references decoded."
+  @doc """
+  Returns the text of an HTML fragment, with tags removed and character
+  references decoded.
+  """
   def plain(fragment), do: fragment |> String.replace(~r/<[^>]*>/, "") |> unescape_html()
 
-  # Named character references: those of HTML 4, plus the HTML5 names for
-  # ASCII characters, as name and code point.
+  # Named character references: all of HTML 4 plus the HTML5 names for ASCII
+  # characters, each followed by its code point in hex.
   @codes ~w(
     Aacute c1 aacute e1 Acirc c2 acirc e2 acute b4 AElig c6 aelig e6 Agrave c0 agrave e0 alefsym
     2135 Alpha 391 alpha 3b1 AMP 26 amp 26 and 2227 ang 2220 apos 27 Aring c5 aring e5 ast 2a
@@ -243,7 +264,8 @@ defmodule Build.Text do
          |> Enum.chunk_every(2)
          |> Map.new(fn [name, hex] -> {name, <<String.to_integer(hex, 16)::utf8>>} end)
 
-  # The legacy names, which also work without their ";".
+  # Names that HTML also accepts without the closing semicolon, as in &amp or
+  # &copy.
   @legacy ~w(
     AElig AMP Aacute Acirc Agrave Aring Atilde Auml COPY Ccedil ETH Eacute Ecirc Egrave Euml GT
     Iacute Icirc Igrave Iuml LT Ntilde Oacute Ocirc Ograve Oslash Otilde Ouml QUOT REG THORN
@@ -258,7 +280,9 @@ defmodule Build.Text do
             |> Map.new(fn {name, char} -> {name <> ";", char} end)
             |> Map.merge(Map.take(@named, @legacy))
 
-  # Numeric references that HTML reads as Windows-1252, or replaces.
+  # Numeric references that are not read as plain code points. Browsers map
+  # 0x80-0x9F to Windows-1252, so &#128; is the euro sign. The table is the one
+  # used by Python's html.unescape.
   @cp1252 %{
     0x00 => "\u{FFFD}", 0x0D => "\r", 0x80 => "\u{20AC}", 0x81 => "\u{81}", 0x82 => "\u{201A}",
     0x83 => "\u{192}", 0x84 => "\u{201E}", 0x85 => "\u{2026}", 0x86 => "\u{2020}",
@@ -270,7 +294,10 @@ defmodule Build.Text do
     0x9C => "\u{153}", 0x9D => "\u{9D}", 0x9E => "\u{17E}", 0x9F => "\u{178}"
   }
 
-  @doc "Decodes character references the way browsers do (and Python's html.unescape)."
+  @doc """
+  Decodes named and numeric character references such as `&copy;` and
+  `&#169;`, following the same rules as Python's `html.unescape`.
+  """
   def unescape_html(s) do
     if String.contains?(s, "&") do
       Regex.replace(~r/&(#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)/u, s, fn _, ref ->
@@ -308,7 +335,8 @@ defmodule Build.Text do
       code in 0xFDD0..0xFDEF or Bitwise.band(code, 0xFFFE) == 0xFFFE
   end
 
-  # A name that is not one can still start with a legacy one: "&copy2026".
+  # An unknown name can still begin with a legacy one, so "&copy2026" decodes
+  # to "©2026".
   defp longest_prefix(name, size) when size >= 2 do
     case Map.fetch(@entities, binary_part(name, 0, size)) do
       {:ok, char} -> char <> binary_part(name, size, byte_size(name) - size)
@@ -318,13 +346,19 @@ defmodule Build.Text do
 
   defp longest_prefix(name, _size), do: "&" <> name
 
-  @doc "Percent-encodes every byte that is neither unreserved nor in safe."
+  @doc """
+  Percent-encodes every byte except unreserved characters and those in
+  `safe`, which by default holds only `/`.
+  """
   def url_encode(s, safe \\ "/") do
     safe = String.to_charlist(safe)
     URI.encode(s, &(URI.char_unreserved?(&1) or &1 in safe))
   end
 
-  @doc "Decodes %XX escapes, leaving anything malformed as it is."
+  @doc """
+  Decodes `%XX` escapes. A `%` without two hex digits stays as it is, and
+  invalid UTF-8 is replaced with U+FFFD.
+  """
   def url_decode(s) do
     Regex.replace(~r/(?:%[0-9A-Fa-f]{2})+/, s, fn escapes ->
       escapes |> URI.decode() |> String.replace_invalid()
@@ -335,12 +369,15 @@ defmodule Build.Text do
 
   def words(s), do: String.split(s, ~r/\s+/u, trim: true)
 
-  @doc "Whitespace runs as single spaces, and none at the ends."
+  @doc "Collapses runs of whitespace into single spaces and trims both ends."
   def squeeze(s), do: s |> words() |> Enum.join(" ")
 
   def label_key(s), do: s |> squeeze() |> casefold()
 
-  @doc "A sort key that puts \"post 9\" before \"post 10\"."
+  @doc """
+  Sort key that compares digit runs as numbers, so `post 9` comes before
+  `post 10`.
+  """
   def natural(s) do
     ~r/[0-9]+/
     |> Regex.split(s, include_captures: true)
@@ -349,7 +386,7 @@ defmodule Build.Text do
     end)
   end
 
-  @doc "A relative path with \".\", \"..\" and doubled slashes worked out."
+  @doc "Resolves `.`, `..` and repeated slashes in a relative path."
   def normpath(path) do
     path
     |> String.split("/")
@@ -364,7 +401,10 @@ defmodule Build.Text do
     end
   end
 
-  @doc "{before, after} the first sep, or {s, \"\"}."
+  @doc """
+  Splits `s` at the first `sep` into `{before, after}`. Without `sep`, the
+  second element is empty.
+  """
   def partition(s, sep) do
     case String.split(s, sep, parts: 2) do
       [head, tail] -> {head, tail}
@@ -372,7 +412,10 @@ defmodule Build.Text do
     end
   end
 
-  @doc "{before, after} the last sep, or {\"\", s}."
+  @doc """
+  Splits `s` at the last `sep` into `{before, after}`. Without `sep`, the
+  first element is empty.
+  """
   def rpartition(s, sep) do
     case :binary.matches(s, sep) do
       [] ->
@@ -386,7 +429,8 @@ defmodule Build.Text do
 
   def drop_md_extension(name), do: Regex.replace(~r/\.(?:md|markdown)$/i, name, "")
 
-  # Whitespace as Python's str.isspace() sees it.
+  # The characters that Python's str.isspace() accepts, so that both versions
+  # of the generator treat whitespace in the same way.
   @spaces [?\t, ?\n, ?\v, ?\f, ?\r, 0x1C, 0x1D, 0x1E, 0x1F, ?\s, 0x85, 0xA0, 0x1680] ++
             Enum.to_list(0x2000..0x200A) ++ [0x2028, 0x2029, 0x202F, 0x205F, 0x3000]
 
@@ -404,12 +448,13 @@ end
 
 defmodule Build.Image do
   @moduledoc """
-  The width and height of a PNG, GIF, JPEG, WebP or SVG picture, or nil for
-  anything else.
+  Reads the pixel size of a PNG, GIF, JPEG, WebP or SVG file from its header.
+  The Markdown converter uses it to give every image width and height
+  attributes.
   """
   import Bitwise
 
-  # CSS pixels per unit
+  # CSS pixels per unit, for SVG sizes written as "12pt" or "5cm".
   @units %{
     "" => 1,
     "px" => 1,
@@ -441,7 +486,8 @@ defmodule Build.Image do
       do: svg(binary_part(data, 0, min(byte_size(data), 65536)))
   end
 
-  # The first chunk says which kind of WebP it is: lossy, lossless or extended.
+  # The first chunk identifies the variant: VP8 (lossy), VP8L (lossless) or
+  # VP8X (extended).
   defp webp(<<"VP8 ", _::binary-size(7), 0x9D, 0x01, 0x2A, w::little-16, h::little-16, _::binary>>),
     do: {band(w, 0x3FFF), band(h, 0x3FFF)}
 
@@ -453,9 +499,10 @@ defmodule Build.Image do
 
   defp webp(_chunk), do: nil
 
-  # Walks the segments up to the frame header. Phone pictures are often stored
-  # sideways with an Exif note to turn them, and browsers do turn them, so the
-  # width and height are swapped for those.
+  # Walks the JPEG segments up to the frame header. Phone cameras often store
+  # portrait photos sideways together with an Exif orientation tag, and
+  # browsers rotate them for display, so for orientations 5 to 8 the width
+  # and height are swapped.
   defp jpeg(data, turned) do
     case marker(data) do
       {m, rest} when m == 0x01 or m in 0xD0..0xD8 -> jpeg(rest, turned)
@@ -554,7 +601,7 @@ defmodule Build.Image do
     value
   end
 
-  # Rounding with ties to even.
+  # Rounds half to even, like Python's round().
   defp round_even(x) do
     n = round(x)
     if abs(x - trunc(x)) == 0.5 and rem(n, 2) != 0, do: n - sign(x), else: n
@@ -566,27 +613,30 @@ end
 
 defmodule Build.Markdown do
   @moduledoc """
-  Markdown to HTML: CommonMark for the most part, plus tables, task lists,
-  ~~strikethrough~~, footnotes and [[wiki links]].
+  Markdown to HTML. The parser follows CommonMark for the most part and adds
+  tables, task lists, ~~strikethrough~~, footnotes and [[wiki links]].
 
-  The converter is a struct that every step takes and gives back, because the
-  steps share what they find: link reference definitions and footnotes, the
-  heading ids handed out, the headings for the table of contents, how many
-  images there were (all but the first load lazily) and the [[links]].
+  The converter state is a struct that every step receives and returns,
+  because later steps depend on what earlier ones found: link reference
+  definitions, footnotes, the heading ids already taken, the headings for the
+  table of contents, the number of images so far (all but the first are
+  loaded lazily) and the wiki links.
   """
   import Build.Text
 
   defmodule Delim do
     @moduledoc false
-    # A run of *, _ or ~ that may open or close emphasis; n is what is left of it.
+    # A run of *, _ or ~ that can open or close emphasis. n counts the
+    # characters not used yet, and orig keeps the original length, which the
+    # "multiple of 3" rule needs.
     defstruct [:ch, :n, :orig, :open, :close]
   end
 
   defstruct [:fix_href, :find_image, :ids, shift: 0, refs: %{}, notes: %{}, note_order: [],
              headings: nil, images: 0, wikilinks: %{}]
 
-  # A [[link]] is written out with this mark in place of its address, which
-  # is only known once every post has been read; see Build.Names.
+  # Placeholder for the address of a [[link]]. The target is known only after
+  # every post has been read, so Build.Names replaces the mark later.
   @wiki_mark "\u{E000}"
   @escapable ~c"!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
   @block_tags ~w(address article aside audio blockquote body canvas center dd details dialog
@@ -596,9 +646,12 @@ defmodule Build.Markdown do
                  thead title tr track ul video)
 
   @doc """
-  A converter. Options: :fix_href (applied to link addresses), :find_image
-  (an image address to its {width, height} or nil), :shift (added to heading
-  levels) and :taken_ids (ids headings must not take).
+  Creates a converter. Options:
+
+    * `:fix_href` - function applied to every link address
+    * `:find_image` - function from an image address to `{width, height}` or `nil`
+    * `:shift` - number added to every heading level
+    * `:taken_ids` - ids that headings must not use
   """
   def new(options \\ []) do
     %__MODULE__{
@@ -610,8 +663,9 @@ defmodule Build.Markdown do
   end
 
   @doc """
-  The HTML for a document, and the converter, whose headings are then the
-  table of contents: [{level, id, text}].
+  Converts a document and returns `{html, converter}`. The converter's
+  `headings` then hold the table of contents as `[{level, id, text}]`, in
+  page order.
   """
   def convert(md, text) do
     lines =
@@ -633,7 +687,7 @@ defmodule Build.Markdown do
     end
   end
 
-  @doc "Tabs to spaces, with tab stops every 4 columns."
+  @doc "Replaces tabs with spaces, with a tab stop every four columns."
   def expand_tabs(line) do
     if String.contains?(line, "\t"), do: expand_tabs(line, 0, []), else: line
   end
@@ -657,7 +711,7 @@ defmodule Build.Markdown do
 
   defp blank?(line), do: String.trim(line) == ""
 
-  @doc "{level, text} of an ATX heading line, or nil."
+  @doc "Returns `{level, text}` for an ATX heading line such as `## Notes`, or `nil`."
   def atx(line) do
     case Regex.run(~r/^ {0,3}([#]{1,6})(?=[ \t]|$)[ \t]*(.*?)(?:(?<=[ \t])#+)?[ \t]*$/u, line) do
       [_, hashes, text] -> {byte_size(hashes), String.trim(text)}
@@ -753,10 +807,10 @@ defmodule Build.Markdown do
     |> Enum.map(&(&1 |> String.trim() |> String.replace("\\|", "|")))
   end
 
-  # Blocks. The parser goes through the lines keeping the nodes found so far,
-  # the paragraph being read, whether the last line was blank and whether
-  # blocks were separated by blank lines (which makes a list item loose).
-
+  # Block structure. The parser reads the lines one by one and keeps the nodes
+  # found so far, the paragraph in progress, whether the previous line was
+  # blank and whether any blocks were separated by a blank line, which makes a
+  # list item loose.
   defp parse(md, lines), do: blocks(md, lines, %{nodes: [], para: [], blank: false, gap: false})
 
   defp blocks(md, [], acc) do
@@ -769,7 +823,7 @@ defmodule Build.Markdown do
       blank?(line) ->
         blocks(md, rest, %{end_para(acc) | blank: true})
 
-      # a line that can only carry on the paragraph
+      # A line that can only continue the current paragraph.
       acc.para != [] and (indent(line) >= 4 or not starts_block?(line)) ->
         cond do
           level = setext_level(line) -> blocks(md, rest, setext(acc, level))
@@ -868,7 +922,7 @@ defmodule Build.Markdown do
     end
   end
 
-  # s without its first and last characters
+  # s without its first and last character.
   defp inner(s), do: s |> String.codepoints() |> Enum.slice(1..-2//1) |> Enum.join()
 
   defp indented_code(lines) do
@@ -907,7 +961,8 @@ defmodule Build.Markdown do
 
   defp list_start?(line, para) do
     case list_item(line) do
-      # a paragraph is only interrupted by an item with text, numbered 1 if numbered
+      # A list item interrupts a paragraph only if it has text, and an ordered
+      # item only if it starts at 1.
       [_, _, marker, _, text] ->
         para == [] or not (blank?(text) or (ordered?(marker) and ordinal(marker) != 1))
 
@@ -933,8 +988,9 @@ defmodule Build.Markdown do
     {{:list, ordered?(marker), start, loose, items}, rest, md}
   end
 
-  # The items' lines. A list goes on while items of the same kind follow; a
-  # blank line between two of them makes it loose.
+  # Collects the items of one list. The list continues while items with the
+  # same kind of marker follow, and a blank line between two items makes it
+  # loose, which puts every paragraph in its own <p>.
   defp list_items([line | rest] = lines, kind, items, loose) do
     with [_, lead, marker, spaces, text] <- list_item(line),
          false <- hr?(line),
@@ -954,7 +1010,7 @@ defmodule Build.Markdown do
       cond do
         blanks == [] -> list_items(rest, kind, items, loose)
         continues?(rest, kind) -> list_items(rest, kind, items, true)
-        # the blank lines after the list are not the list's
+        # Blank lines after the last item belong to whatever follows the list.
         true -> {Enum.reverse(items), loose, Enum.reverse(blanks, rest)}
       end
     else
@@ -964,7 +1020,8 @@ defmodule Build.Markdown do
 
   defp list_items([], _kind, items, loose), do: {Enum.reverse(items), loose, []}
 
-  # An item's lines, its body reversed, and the blank lines at its end.
+  # The lines of one item: its body in reverse order and the blank lines at
+  # its end.
   defp item_lines([line | rest] = lines, offset, body, blanks) do
     cond do
       blank?(line) -> item_lines(rest, offset, ["" | body], [line | blanks])
@@ -1003,7 +1060,8 @@ defmodule Build.Markdown do
     {Enum.join(html, "\n"), rest}
   end
 
-  # Without an ending, the block ends at a blank line.
+  # An HTML block without a specific end condition ends at the next blank
+  # line.
   defp take_html([line | rest] = lines, nil, html) do
     if blank?(line), do: {Enum.reverse(html), lines}, else: take_html(rest, nil, [line | html])
   end
@@ -1046,17 +1104,18 @@ defmodule Build.Markdown do
 
   defp note_lines([], body), do: {trim_note(body), []}
 
-  # A line that carries on the note's last paragraph.
+  # A lazy continuation line: it continues the last paragraph of a footnote
+  # without being indented.
   defp lazy?(body, line), do: hd(body) != "" and not starts_block?(line) and notedef(line) == nil
 
   defp trim_note(body), do: body |> Enum.drop_while(&(&1 == "")) |> Enum.reverse()
 
-  # s without its first n characters
+  # s without its first n characters.
   defp drop_chars(s, 0), do: s
   defp drop_chars(<<_::utf8, rest::binary>>, n), do: drop_chars(rest, n - 1)
   defp drop_chars(_s, _n), do: ""
 
-  # s without up to n leading spaces
+  # s without at most n leading spaces.
   defp unindent(" " <> rest, n) when n > 0, do: unindent(rest, n - 1)
   defp unindent(s, _n), do: s
 
@@ -1183,9 +1242,9 @@ defmodule Build.Markdown do
     end
   end
 
-  # An image standing alone in its paragraph becomes a figure. Its title, if
-  # it has one, is shown as the caption, and the picture links to the
-  # full-size file unless the author already put it inside a link.
+  # An image that is alone in its paragraph becomes a <figure>. Its title, if
+  # there is one, becomes the caption, and the picture links to the full-size
+  # file unless the author already put it inside a link.
   defp figure(html) do
     with [_, open, img | rest] <- Regex.run(~r/^(<a\b[^>]*>)?(<img\b[^>]*>)(<\/a>)?$/, String.trim(html)),
          close = Enum.at(rest, 0, ""),
@@ -1245,12 +1304,14 @@ defmodule Build.Markdown do
     {id, %{md | ids: MapSet.put(md.ids, id)}}
   end
 
-  # Inline content. The scanner goes through the text by byte offset, keeping
-  # the nodes made so far (newest first: HTML strings and Delim runs), the
-  # open brackets, the plain text not yet written out, and whether it is
+  # Inline content. The scanner moves through the text by byte offset and
+  # keeps the nodes made so far (newest first: HTML strings and Delim runs),
+  # the open brackets, the plain text not yet emitted and whether it is
   # inside a raw <a> tag.
-
-  @doc "The HTML for a run of inline Markdown, such as a paragraph or a heading."
+  @doc """
+  Converts inline Markdown, such as the text of a paragraph or a heading,
+  and returns `{html, converter}`.
+  """
   def inline(md, text) do
     scan(md, text, 0, %{nodes: [], count: 0, brackets: [], buf: [], anchor: false})
   end
@@ -1272,7 +1333,7 @@ defmodule Build.Markdown do
     end
   end
 
-  # Whatever starts at i, or nil for a plain character.
+  # The inline element that starts at offset i, or nil for a plain character.
   defp token(md, text, i, rest, st) do
     case rest do
       <<"\\", c, _::binary>> when c in @escapable ->
@@ -1330,7 +1391,9 @@ defmodule Build.Markdown do
     %{st | brackets: [bracket | st.brackets]}
   end
 
-  # No links inside links: once one is made, the brackets around it stay text.
+  # HTML does not allow a link inside another link, so once a link is
+  # complete, the brackets still open before it can only be literal text.
+  # Image brackets stay active.
   defp deactivate(brackets) do
     Enum.map(brackets, fn
       %{image: true} = bracket -> bracket
@@ -1352,7 +1415,8 @@ defmodule Build.Markdown do
       {start, stop} ->
         code = text |> binary_part(j, start - j) |> String.replace("\n", " ")
 
-        # one space at each end is dropped, unless there is nothing else
+        # One space is removed from each end, unless the code span consists only of
+        # spaces.
         padded = String.starts_with?(code, " ") and String.ends_with?(code, " ")
         code =
           if padded and String.trim(code) != "",
@@ -1366,7 +1430,7 @@ defmodule Build.Markdown do
     end
   end
 
-  # {start, stop} of the first run of exactly n backticks from i on.
+  # {start, stop} of the first run of exactly n backticks at or after offset i.
   defp closing_ticks(text, i, n) do
     case :binary.match(text, "`", scope: {i, byte_size(text) - i}) do
       {start, 1} ->
@@ -1378,7 +1442,7 @@ defmodule Build.Markdown do
     end
   end
 
-  # The offset after the run of the byte char at i.
+  # Offset just past the run of the byte char that starts at i.
   defp skip(text, i, char) do
     case from(text, i) do
       <<c, _::binary>> when c == char -> skip(text, i + 1, char)
@@ -1444,9 +1508,9 @@ defmodule Build.Markdown do
     end
   end
 
-  # [[name]], [[name|shown text]], [[name#heading]] or [[#heading]]. Without
-  # shown text the link reads as typed, minus any folders and .md, with "›"
-  # for the "#".
+  # Accepted forms: [[name]], [[name|shown text]], [[name#heading]] and
+  # [[#heading]]. Without shown text, the link text is the target as typed,
+  # minus folders and .md, with "›" in place of "#".
   defp wiki_anchor(md, raw) do
     raw = unescape_md(raw)
     {target, shown} = partition(raw, "|")
@@ -1560,11 +1624,12 @@ defmodule Build.Markdown do
   defp punct?(char) when char < 128, do: char in @escapable
   defp punct?(char), do: Regex.match?(~r/^[\p{P}\p{S}]$/u, <<char::utf8>>)
 
-  # The text from byte offset i on ("" past the end).
+  # The text from byte offset i to the end ("" past the end).
   defp from(text, i) when i <= byte_size(text), do: binary_part(text, i, byte_size(text) - i)
   defp from(_text, _i), do: ""
 
-  # The character at byte offset i (a space past the end).
+  # The character at byte offset i, or a space past the end, because the
+  # edges of the text count as whitespace for emphasis.
   defp char_at(text, i) do
     case from(text, i) do
       <<c::utf8, _::binary>> -> c
@@ -1572,7 +1637,7 @@ defmodule Build.Markdown do
     end
   end
 
-  # The character before byte offset i (a space at the start).
+  # The character before byte offset i, or a space at the start.
   defp char_before(_text, 0), do: ?\s
   defp char_before(text, i), do: char_start(text, i - 1)
 
@@ -1605,8 +1670,9 @@ defmodule Build.Markdown do
     end
   end
 
-  # Punctuation at the end of a bare address is the sentence's, and so is a
-  # ")" that closes nothing in it.
+  # Punctuation at the end of a bare address belongs to the sentence, and so
+  # does a ")" without a matching "(" inside the address, as in
+  # "(see https://example.org)".
   defp trim_url(""), do: ""
 
   defp trim_url(url) do
@@ -1620,9 +1686,9 @@ defmodule Build.Markdown do
 
   defp occurrences(s, sub), do: length(:binary.matches(s, sub))
 
-  # Emphasis: pairs up the delimiter runs. A zipper over the nodes, `seen`
-  # holding the ones passed (nearest first); a closing run is matched to the
-  # nearest run before it that can open.
+  # Emphasis: matches the delimiter runs in pairs. The nodes are walked as a
+  # zipper, with `seen` holding those already passed (nearest first), and each
+  # closing run is matched with the nearest earlier run that can open.
   defp emphasis(seen, []), do: seen |> Enum.reverse() |> Enum.map_join(&literal/1)
 
   defp emphasis(seen, [%Delim{close: true, n: n} = closer | rest]) when n > 0 do
@@ -1648,7 +1714,7 @@ defmodule Build.Markdown do
 
   defp emphasis(seen, [node | rest]), do: emphasis([node | seen], rest)
 
-  # {nodes between, opener, nodes before it} or nil.
+  # {nodes between, opener, nodes before the opener}, or nil.
   defp find_opener([], _closer, _inside), do: nil
 
   defp find_opener([%Delim{} = d | before], closer, inside) do
@@ -1664,8 +1730,9 @@ defmodule Build.Markdown do
 
   defp pairs?(_d, _closer), do: false
 
-  # When one of the runs can both open and close, their lengths may not add
-  # up to a multiple of 3 unless both are multiples of 3.
+  # CommonMark's "multiple of 3" rule: if one of the two runs can both open
+  # and close, the sum of their original lengths must not be a multiple of 3
+  # unless both lengths are.
   defp rule_of_three?(d, closer) do
     (d.close or closer.open) and rem(d.orig + closer.orig, 3) == 0 and
       (rem(d.orig, 3) != 0 or rem(closer.orig, 3) != 0)
@@ -1676,7 +1743,8 @@ defmodule Build.Markdown do
 
   # Links
 
-  # The {url, title, stop} of the link whose text ends just before i, or nil.
+  # {url, title, stop} of the link whose text ends just before offset i, or
+  # nil.
   defp link_tail(md, text, i, label, image) do
     case from(text, i) do
       <<"(", _::binary>> ->
@@ -1710,7 +1778,8 @@ defmodule Build.Markdown do
     end
   end
 
-  # {destination, offset after it}, written <like this> or bare.
+  # {destination, offset after it}, for a destination in angle brackets or a
+  # bare one.
   defp destination(text, j) do
     case from(text, j) do
       <<"<", _::binary>> ->
@@ -1737,7 +1806,7 @@ defmodule Build.Markdown do
     end
   end
 
-  # {offset, open parentheses} where a bare destination ends.
+  # {offset, open parentheses} at the end of a bare destination.
   defp bare_end(text, k, depth) do
     case from(text, k) do
       <<"\\", c, _::binary>> when c in @escapable -> bare_end(text, k + 2, depth)
@@ -1752,7 +1821,8 @@ defmodule Build.Markdown do
     end
   end
 
-  # The offset after the character at k, or after the pair if it is a backslash.
+  # Offset after the character at k, or after both characters if k holds a
+  # backslash escape.
   defp after_char(text, k) do
     case from(text, k) do
       <<"\\", c::utf8, _::binary>> -> k + 1 + utf8_size(c)
@@ -1761,8 +1831,8 @@ defmodule Build.Markdown do
     end
   end
 
-  # {title, offset after it and the spaces that follow}; a title needs space
-  # before it.
+  # {title, offset after the title and the spaces that follow}. A title must
+  # be separated from the destination by whitespace.
   defp link_title(text, j, k) when k > j do
     case from(text, k) do
       <<q, _::binary>> when q in ~c"\"'(" ->
@@ -1814,10 +1884,10 @@ defmodule Build.Markdown do
     end
   end
 
-  # CommonMark wants <...> around a destination that contains spaces, but
-  # names like "Screenshot 2026-11-07 at 10.00.00.png" are common enough that
-  # an image takes them as they are: everything up to the matching ")", minus
-  # an optional quoted title at the end.
+  # CommonMark requires <...> around a destination with spaces, but file names
+  # such as "Screenshot 2026-11-07 at 10.00.00.png" are common, so an image
+  # destination may contain bare spaces. It extends to the matching ")",
+  # minus an optional quoted title at the end.
   defp loose_image(text, i) do
     with k when k != nil <- loose_end(text, i + 1, 0),
          {dest, title} = text |> binary_part(i + 1, k - i - 1) |> String.trim() |> split_title(),
@@ -1858,7 +1928,10 @@ defmodule Build.Markdown do
 end
 
 defmodule Build.Post do
-  @moduledoc "A post: one Markdown file, read and converted."
+  @moduledoc """
+  A single post: the converted Markdown file together with the metadata the
+  other modules need (title, date, language, summary and word count).
+  """
   import Build.Text
   alias Build.{Image, Markdown}
 
@@ -1866,9 +1939,11 @@ defmodule Build.Post do
              :wikilinks, :description, :summary, :words, :keys]
 
   @doc """
-  Reads the post whose path in the site is rel. folders has the site's :root
-  and the :out folder the images are looked for in. Returns {:ok, post}, or
-  :draft for a post whose front matter says draft: true.
+  Reads the post at `rel`, a path inside the site, and converts it.
+
+  `folders` holds the site's `:root` and the `:out` folder, from which image
+  sizes are read. Returns `{:ok, post}`, or `:draft` when the front matter
+  sets `draft: true`.
   """
   def read(source, rel, taken_ids, folders) do
     text = source |> File.read!() |> decode(rel) |> Build.normalize_newlines()
@@ -1879,7 +1954,10 @@ defmodule Build.Post do
       else: {:ok, convert(meta, body, rel, taken_ids, folders)}
   end
 
-  @doc "The address of the post `to` from the page of the post `from`."
+  @doc """
+  Relative, URL-encoded link from the page of post `from` to the page of
+  post `to`.
+  """
   def href(from, to), do: to.out |> relpath(Path.dirname(from.out)) |> url_encode()
 
   defp convert(meta, body, rel, taken_ids, folders) do
@@ -1899,8 +1977,9 @@ defmodule Build.Post do
     {heading, rest} = leading_h1(body)
     title = Map.get(meta, "title", "")
 
-    # The title is the front matter's, the leading level-1 heading's, or the
-    # file name's. A heading that repeats the front matter title is dropped.
+    # Title sources in order of priority: the front matter, a level-1 heading
+    # at the top of the body, the file name. A leading heading that repeats
+    # the front matter title is removed from the body.
     {html, body, md} =
       cond do
         title != "" ->
@@ -1918,9 +1997,10 @@ defmodule Build.Post do
 
     {body_html, md} = Markdown.convert(md, body)
 
-    # The description goes in the page's <meta>; the summary is what the home
-    # page and the feed show. Both are the front matter's description if there
-    # is one, otherwise the start of the first paragraph.
+    # The description goes into the page's <meta> tag and the summary onto the
+    # home page and into the feed. Both are the front matter's description if
+    # it has one; otherwise they are the start of the first paragraph, cut to
+    # 160 and 320 characters.
     {description, summary} =
       case Map.get(meta, "description", "") do
         "" ->
@@ -1976,7 +2056,8 @@ defmodule Build.Post do
     end
   end
 
-  # "key: value" lines; indented lines and comments are left out.
+  # Parses one "key: value" line of the front matter. Indented lines and lines
+  # starting with # are ignored.
   defp meta_line(line, meta) do
     with [key, value] <- String.split(line, ":", parts: 2),
          key = String.trim(key),
@@ -2009,7 +2090,7 @@ defmodule Build.Post do
     end
   end
 
-  # A level-1 heading at the very top: {its text, the body after it}.
+  # A level-1 heading at the very top of the body, as {text, rest of the body}.
   defp leading_h1(body) do
     case body |> String.split("\n") |> Enum.drop_while(&(String.trim(&1) == "")) do
       [line | rest] ->
@@ -2053,7 +2134,8 @@ defmodule Build.Post do
     end)
   end
 
-  # At most limit characters, cut at a space and ended with "…".
+  # Shortens text to at most limit characters, cutting at a space and adding
+  # "…".
   defp shorten(text, limit) do
     chars = String.codepoints(text)
 
@@ -2067,7 +2149,8 @@ defmodule Build.Post do
     end
   end
 
-  # Links to Markdown files go to the pages made from them.
+  # Links to other Markdown files are rewritten to point at the generated
+  # pages.
   defp markdown_to_html(url) do
     if Regex.match?(~r/^(?:[A-Za-z][A-Za-z0-9+.-]*:|\/|#)/, url) do
       url
@@ -2079,10 +2162,10 @@ defmodule Build.Post do
     end
   end
 
-  # A function that, given an image address from the post at rel, gives the
-  # picture's {width, height}, or nil for remote images and formats it can't
-  # read. Local images that won't be published get a warning, since they
-  # would show up as broken pictures.
+  # Returns a function from an image address in the post to the picture's
+  # {width, height}, or nil for remote images and unknown formats. A local
+  # image that is missing from the published output produces a warning,
+  # because it would appear as a broken picture.
   defp image_finder(rel, dirs, %{root: root, out: out}) do
     here = Enum.join(dirs, "/")
 
@@ -2150,7 +2233,10 @@ defmodule Build.Post do
 end
 
 defmodule Build.Folder do
-  @moduledoc "The folders the posts are filed in, as a tree."
+  @moduledoc """
+  The folders that contain the posts, as a tree. The archive on the home
+  page is rendered from it.
+  """
   import Build.Text
 
   defstruct name: "", path: "", folders: %{}, posts: []
@@ -2165,42 +2251,51 @@ defmodule Build.Folder do
     %{folder | folders: Map.put(folder.folders, part, add(sub, parts, post))}
   end
 
-  # Ties in natural order keep the order the folders were found in: by name.
+  # Natural order, with the plain name as tie-breaker.
   def sorted_folders(folder) do
     folder.folders |> Map.values() |> Enum.sort_by(&{natural(&1.name), &1.name})
   end
 
-  # Newest first, then the undated ones by title.
+  # Newest first. Posts without a date follow, sorted by title.
   def sorted_posts(folder) do
     {dated, undated} = Enum.split_with(folder.posts, & &1.date)
     dated = dated |> Enum.sort_by(&{Date.to_erl(&1.date), natural(&1.text)}) |> Enum.reverse()
     dated ++ Enum.sort_by(undated, &natural(&1.text))
   end
 
-  @doc "Every post: each folder's subfolders first, then its own posts."
+  @doc """
+  Returns every post in the tree, with the posts of the subfolders before
+  the folder's own posts.
+  """
   def walk(folder), do: Enum.flat_map(sorted_folders(folder), &walk/1) ++ sorted_posts(folder)
 
-  @doc "How many posts the folder and its subfolders hold."
+  @doc "Number of posts in the folder and all its subfolders."
   def count(folder) do
     length(folder.posts) + (folder.folders |> Map.values() |> Enum.map(&count/1) |> Enum.sum())
   end
 
-  @doc "How many folders there are under this one."
+  @doc "Number of folders below this one, at any depth."
   def subfolders(folder) do
     folder.folders |> Map.values() |> Enum.map(&(1 + subfolders(&1))) |> Enum.sum()
   end
 
-  @doc "The id of a folder's entry in the archive."
+  @doc """
+  Anchor id of a folder's entry in the archive: its path with whitespace
+  replaced by dashes, plus a trailing slash.
+  """
   def id(parts), do: Regex.replace(~r/\s+/u, Enum.join(parts, "/"), "-") <> "/"
 end
 
 defmodule Build.Names do
   @moduledoc """
-  Works out which post a [[link]] means. A name can be the post's file name,
-  with or without its date, or its title; case, accents and punctuation don't
-  matter. Put folders in front ([[notes/zig/comptime]], from the top or from
-  the linking post's folder) to pick between posts with the same name.
-  "#heading" links to a heading by its text.
+  Resolves the targets of [[wiki links]].
+
+  A link can name a post by its file name, with or without the date prefix,
+  or by its title, and case, accents and punctuation are ignored. When two
+  posts share a name, a folder path in front of it selects one
+  ([[notes/zig/comptime]]), counted from the top of the site or from the
+  folder of the linking post. A `#heading` suffix links to a heading of the
+  target by its text.
   """
   import Build.Text
   alias Build.Post
@@ -2222,7 +2317,10 @@ defmodule Build.Names do
     %__MODULE__{posts: posts, drafts: drafts}
   end
 
-  @doc "The post with its [[links]] filled in, and the warnings about them."
+  @doc """
+  Replaces the link placeholders in a post with real links. Returns
+  `{post, warnings}`, with a warning for every missing or ambiguous target.
+  """
   def resolve(names, post) do
     {links, warnings} =
       [post.body, post.html]
@@ -2237,8 +2335,8 @@ defmodule Build.Names do
     {%{post | body: fill.(post.body), html: fill.(post.html)}, Enum.uniq(warnings)}
   end
 
-  # What Build.Markdown writes for a [[link]]: the number of the link between
-  # two private-use marks.
+  # Build.Markdown writes each [[link]] as an <a> whose href is the number of
+  # the link between two private-use characters.
   defp placeholder, do: ~r/<a href="\x{E000}(\d+)\x{E000}">(.*?)<\/a>/su
 
   defp link(names, here, n, label) do
@@ -2273,7 +2371,7 @@ defmodule Build.Names do
 
   defp heading?({_level, id, text}, key), do: key in [name_key(text), name_key(id)]
 
-  # {post or nil, warnings}
+  # Returns {post or nil, warnings}.
   defp find(names, here, raw, target) do
     {folder, name} = rpartition(target, "/")
     key = name_key(drop_md_extension(name))
@@ -2308,7 +2406,8 @@ defmodule Build.Names do
     end
   end
 
-  # The posts whose file name, undated file name or title (tier 0, 1, 2) is key.
+  # Posts whose file name (tier 0), undated file name (tier 1) or title
+  # (tier 2) matches key. find/4 tries the tiers in this order.
   defp tier(pool, tier, key) do
     case Enum.filter(pool, &(elem(&1.keys, tier) == key)) do
       [] -> nil
@@ -2339,8 +2438,8 @@ defmodule Build.Names do
 
   defp undated(stem), do: Regex.replace(~r/^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}[-_ ]*/, stem, "")
 
-  # "A Static Site", "a-static-site" and "a_static_site" are the same name,
-  # and so are "İstanbul" and "istanbul".
+  # Normalised form of a name. "A Static Site", "a-static-site" and
+  # "a_static_site" give the same key, and so do "İstanbul" and "istanbul".
   defp name_key(s) do
     s
     |> casefold()
@@ -2353,11 +2452,11 @@ end
 
 defmodule Build.Flip do
   @moduledoc """
-  Every page is written twice: as itself, and as its twin with the lights
-  the other way round (Storage.html and Storage.flip.html). The switch in
-  the header (#lights) links each to the other, and a twin's links to pages
-  lead to their twins, so the lights stay as they are set from page to
-  page, without a script.
+  Theme switching without JavaScript. Every page is written twice, once as
+  itself and once as a twin in the other theme (`notes.html` and
+  `notes.flip.html`). The switch in the header links each page to its twin,
+  and inside a twin every link to another page of the site points to that
+  page's twin, so the chosen theme stays in effect from page to page.
   """
   import Build.Text
 
@@ -2366,14 +2465,18 @@ defmodule Build.Flip do
   def name(name), do: String.replace_suffix(name, ".html", "") <> @suffix
 
   @doc """
-  The page at rel (a path in the site) and its twin, as {path, html};
-  pages are the paths of all the pages, which are the ones with twins.
+  Returns the page at `rel` and its twin as two `{path, html}` pairs.
+  `pages` is the set of all page paths and decides which links are
+  rewritten.
   """
   def pair(rel, html, pages) do
     [{rel, switch(html, name(Path.basename(rel)))}, {name(rel), twin(html, rel, pages)}]
   end
 
-  @doc "Points the switch at target, a page in the same folder."
+  @doc """
+  Points the theme switch (`#lights`) at `target`, a page in the same
+  folder.
+  """
   def switch(html, target) do
     href = ~s( href="#{esc_attr(url_encode(target))}#lights")
 
@@ -2395,10 +2498,12 @@ defmodule Build.Flip do
 
     html = switch(html, Path.basename(rel))
     html = Regex.replace(~r/<html\b[^>]*>/, html, &mark/1, global: false)
-    # one address for search engines: the page's own
+    # Search engines should index each page only once, under its own address.
     String.replace(html, "</head>", ~s(<meta name="robots" content="noindex">\n</head>), global: false)
   end
 
+  # Links to pages of the site get the .flip.html name. External links,
+  # absolute paths and links to other files stay unchanged.
   defp flip_url(url, here, pages) do
     [path | _] = String.split(url, ["?", "#"], parts: 2)
     rest = binary_part(url, byte_size(path), byte_size(url) - byte_size(path))
@@ -2410,6 +2515,8 @@ defmodule Build.Flip do
        else: url
   end
 
+  # Adds the class "flip" to <html>; the stylesheet shows the other theme for
+  # pages with that class.
   defp mark(tag) do
     if Regex.match?(~r/\sclass="/, tag),
       do: Regex.replace(~r/(\sclass=")/, tag, "\\1flip ", global: false),
@@ -2419,8 +2526,9 @@ end
 
 defmodule Build.Layout do
   @moduledoc """
-  The page around a post, taken from index.html: its head, header, tabs,
-  footer and marbles, with their addresses rebased for posts in folders.
+  The page template for posts, taken from index.html: the head, header,
+  tabs, footer and marbles. Relative addresses in these parts are adjusted
+  for posts in subfolders.
   """
   import Build.Text
   alias Build.{Folder, Post}
@@ -2441,8 +2549,8 @@ defmodule Build.Layout do
       name: ~r/<title>(.*?)<\/title>/s |> Regex.run(index) |> group() |> String.split("::") |> hd() |> String.trim(),
       author: ~r/<meta name="author" content="([^"]*)"/ |> Regex.run(index) |> group() |> String.trim(),
       lang: ~r/\slang="([^"]*)"/ |> Regex.run(html_tag) |> group(),
-      # Ids index.html and the post template use, so that headings in a post
-      # never take one of them.
+      # Ids already used by index.html and the post template. Headings in a post
+      # must not reuse them, which is why "print" and "contents" are added here.
       ids:
         ~r/\sid="([^"]+)"/
         |> Regex.scan(index, capture: :all_but_first)
@@ -2465,7 +2573,10 @@ defmodule Build.Layout do
   defp group([_, group | _]), do: group
   defp group(nil), do: ""
 
-  @doc "The page for a post."
+  @doc """
+  Renders the complete page of a post, with links to the previous and next
+  post and a list of recent posts.
+  """
   def page(layout, post, prev, next, recent) do
     root = String.duplicate("../", length(post.dirs))
     title = if layout.name != "", do: "#{layout.name} :: #{post.text}", else: post.text
@@ -2613,7 +2724,10 @@ defmodule Build.Layout do
     """
   end
 
-  @doc "<li> lines for a list of recent posts; here is the post whose page it is on."
+  @doc """
+  Returns the `<li>` lines of a recent-posts list. The entry for `here`, the
+  post whose page shows the list, is set in bold and not linked.
+  """
   def recent_items(recent, href, here \\ nil) do
     Enum.map(recent, fn post ->
       if here && post.rel == here.rel,
@@ -2622,7 +2736,9 @@ defmodule Build.Layout do
     end)
   end
 
-  # Addresses in a chunk of index.html, made to work from a page `root` deep.
+  # Rewrites relative addresses in a part of index.html so that they work
+  # from a page in a subfolder. From notes/hello.html, "style.css" becomes
+  # "../style.css" and "#blog" becomes "../index.html#blog".
   defp rebase(chunk, root) do
     Regex.replace(~r/(\s(?:href|src)=")([^"]*)(")/, chunk, fn _, open, url, close ->
       url =
@@ -2636,7 +2752,8 @@ defmodule Build.Layout do
     end)
   end
 
-  # Indents a fragment, but not the lines inside <pre> or <textarea>.
+  # Indents every line of a fragment except those inside <pre> and
+  # <textarea>, where extra spaces would change the content.
   defp indent_html(fragment, pad) do
     {lines, _raw} =
       fragment
@@ -2666,7 +2783,8 @@ defmodule Build.Layout do
     end
   end
 
-  # The two top heading levels of a post, nested, if there are at least two.
+  # Table of contents from the two highest heading levels of the post. It is
+  # left out when it would have fewer than two entries.
   defp toc_html([], _pad), do: ""
 
   defp toc_html(headings, pad) do
@@ -2707,20 +2825,25 @@ end
 
 defmodule Build.Index do
   @moduledoc """
-  Fills the lists in index.html: <ul class="latest"> with the newest posts,
-  <ul class="recent"> with their titles and <ul class="tree"> with the archive.
+  Fills the lists on the home page: `<ul class="latest">` with the newest
+  posts and their summaries, `<ul class="recent">` with their titles and
+  `<ul class="tree">` with the archive.
   """
   import Build.Text
   alias Build.{Folder, Layout}
 
-  @doc "Where the <ul class=\"name\"> lists start: [[{offset, length}]]."
+  @doc """
+  Positions of the opening `<ul>` tags of the list `name`, as
+  `[[{offset, length}]]`.
+  """
   def slots(index, name) do
     Regex.scan(~r/<ul\b[^>]*\bclass="(?:[^"]*\s)?#{name}(?:\s[^"]*)?"[^>]*>/, index, return: :index)
   end
 
   @doc """
-  Swaps every <ul class="name">...</ul> in index for make.(opening tag,
-  indentation), keeping the opening tag as the author wrote it.
+  Replaces every `<ul class="name">...</ul>` in `index` with the result of
+  `make.(opening_tag, indentation)`. The opening tag is passed on as written,
+  so its other attributes are kept.
   """
   def fill(index, name, make) do
     {parts, at} =
@@ -2742,7 +2865,7 @@ defmodule Build.Index do
     IO.iodata_to_binary([parts, binary_part(index, at, byte_size(index) - at)])
   end
 
-  # Where the line holding the end of s starts.
+  # Offset where the last line of s begins.
   defp rfind_newline(s) do
     case :binary.matches(s, "\n") do
       [] -> 0
@@ -2764,8 +2887,8 @@ defmodule Build.Index do
   end
 
   @doc """
-  The home page's list: for each post its title, when and where it was filed,
-  its summary and a link to the rest.
+  The list of newest posts on the home page. Each entry shows the title, date,
+  folder and summary, followed by a "Read more" link with the word count.
   """
   def front(posts, opening, pad) do
     items =
@@ -2798,7 +2921,10 @@ defmodule Build.Index do
     Enum.join([opening | Enum.map(items, &(pad <> "  " <> &1))] ++ [pad <> "</ul>"], "\n")
   end
 
-  @doc "The archive: every folder with its subfolders and posts."
+  @doc """
+  The archive: every folder with its subfolders and posts, as nested
+  `<details>` elements.
+  """
   def tree(top, opening, pad) do
     lines = Enum.flat_map(Folder.sorted_folders(top), &folder_lines(&1, 0, pad))
     Enum.join([opening | lines] ++ [pad <> "</ul>"], "\n")
@@ -2823,6 +2949,7 @@ defmodule Build.Index do
       posts ++ ["#{p}    </ul>", "#{p}  </details>", "#{p}</li>"]
   end
 
+  # 12345 -> "12,345"
   defp thousands(n) do
     n
     |> Integer.to_string()
@@ -2836,8 +2963,9 @@ end
 
 defmodule Build.Feed do
   @moduledoc """
-  An Atom feed with the whole text of the newest posts. Only posts with a date
-  are in it; they carry no time of day, so every time is midnight.
+  Atom feed with the full text of the newest posts. Only dated posts are
+  included, and because a post date has no time of day, every timestamp is
+  midnight UTC.
   """
   import Build.Text
 
@@ -2869,7 +2997,8 @@ defmodule Build.Feed do
         "  <author><name>#{author}</name></author>"
       ] ++ Enum.flat_map(posts, &entry(&1, home)) ++ ["</feed>"]
 
-    # leaving out what XML can't carry
+    # XML 1.0 does not allow these characters, and a single one would make the
+    # whole feed invalid.
     Regex.replace(~r/[\x00-\x08\x0b\x0c\x0e-\x1f\x{fffe}\x{ffff}]/u, Enum.join(lines, "\n"), "") <> "\n"
   end
 
@@ -2892,8 +3021,8 @@ defmodule Build.Feed do
 
   defp stamp(date), do: Date.to_iso8601(date) <> "T00:00:00Z"
 
-  # A feed reader shows a post away from its page, so every address in it
-  # has to be a full one.
+  # A feed reader shows the post outside its page, so relative addresses in
+  # the content are made absolute.
   defp absolute(fragment, base) do
     Regex.replace(~r/<[A-Za-z][^<>]*>/, fragment, fn tag ->
       Regex.replace(~r/(\s(?:href|src)=")([^"]*)(")/, tag, fn _, open, url, close ->
@@ -2902,7 +3031,8 @@ defmodule Build.Feed do
     end)
   end
 
-  # Addresses with a scheme of their own stay as written.
+  # Addresses that already have a scheme (https:, mailto:) are left as they
+  # are.
   defp resolve(base, ""), do: base
 
   defp resolve(base, url) do

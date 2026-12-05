@@ -1,22 +1,23 @@
-"""The day-and-night switch: five 32x24 frames, day to night, in one strip.
+"""Pixel art for the day/night switch on the blog: a house on a hill, drawn
+at five times of day and stored as one horizontal strip of frames.
 
-    python3 lights.py preview.png [scale]   an enlarged preview of the strip
-    python3 lights.py                       the CSS variable (an SVG data URI)
+    python3 lights.py                    prints the --icon-lights line for style.css
+    python3 lights.py preview.png [8]    writes an enlarged PNG (needs Pillow)
 
-The frames are painted back to front in layers (sky, stars, moon, sun,
-cloud, hills, house), so the SVG can be painted the same way and stays
-small.
+The frames are painted from back to front in layers (sky, stars, moon,
+sun, cloud, hills, house). The SVG is drawn in the same order, so no shape
+needs holes for what lies in front of it, and the paths stay short.
 """
 import sys
 
-W, H, N = 32, 24, 5   # frame size and count: day, late afternoon, sunset, dusk, night
+W, H, N = 32, 24, 5   # frame size and count: noon, late afternoon, sunset, dusk, night
 
 SKY = [("#39f", "#5af", "#7cf", "#9df", "#bef"),
        ("#58b", "#89b", "#b9a", "#eb9", "#fa7"),
        ("#326", "#538", "#959", "#e68", "#f94"),
        ("#102", "#213", "#325", "#436", "#647"),
        ("#002", "#113", "#214", "#315", "#416")]
-SKY_EDGES = (0, 4, 8, 11, 14, H)    # rows where the bands start
+SKY_EDGES = (0, 4, 8, 11, 14, H)    # first row of each sky band, then the height
 
 COLOURS = {
     "back":     ["#393", "#373", "#423", "#213", "#102"],
@@ -41,13 +42,13 @@ STARS = [
     [(14, 2, "#fff"), (26, 3, "#fff"), (2, 10, "#ccf"), (19, 6, "#ccf"),
      (30, 9, "#ccf"), (11, 9, "#99c"), (23, 1, "#99c"), (17, 11, "#99c")],
 ]
-SPARKLE = [None, None, None, None, (30, 1)]   # one brighter star, a small cross
+SPARKLE = [None, None, None, None, (30, 1)]   # the twinkling star, drawn with a faint cross
 
 BACK = [15, 14, 13, 13, 12, 12, 12, 12, 12, 12, 12, 13, 13, 14, 14, 15,
         15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 24, 24, 24, 24, 24, 24]
 FRONT = [21] * 6 + [20] * 5 + [19] * 3 + [18] * 3 + [17] * 15
 
-HOUSE = [  # it stands on the front hill, which starts at y = 17
+HOUSE = [  # bottom row at y = 16, directly on the front hill
     ".......cc..",
     ".....r.cc..",
     "....rrrcc..",
@@ -82,7 +83,7 @@ DISC = [
     "..xxx..",
 ]
 
-CRESCENT = [  # the lit part 'x' and its inner edge 'e'
+CRESCENT = [  # 'x' is the lit surface, 'e' the darker inner edge
     "..xxx..",
     ".xxe...",
     "xxe....",
@@ -94,7 +95,7 @@ CRESCENT = [  # the lit part 'x' and its inner edge 'e'
 
 
 def layers(k):
-    """The frame's layers, back to front, each a list of (x, y, colour)."""
+    """Layers of frame k in painting order, each a list of (x, y, colour)."""
     out = []
 
     sky = []
@@ -143,7 +144,7 @@ def layers(k):
     for contour, name, below in ((BACK, "back", FRONT), (FRONT, "front", [H] * W)):
         hill = []
         for x in range(W):
-            for y in range(contour[x], below[x]):   # no need to paint what is hidden
+            for y in range(contour[x], below[x]):   # the next hill would cover the rest
                 hill.append((x, y, COLOURS[name + ("top" if y == contour[x] else "")][k]))
         out.append(hill)
 
@@ -167,7 +168,7 @@ def flat(k):
 
 
 def runs(points):
-    """Merge pixels into horizontal runs: [(x, y, width, colour)]."""
+    """Join neighbouring pixels of one colour into runs (x, y, width, colour)."""
     pts = sorted(set(points), key=lambda p: (p[2], p[1], p[0]))
     out = []
     for x, y, c in pts:
@@ -179,7 +180,7 @@ def runs(points):
 
 
 def rects(rs):
-    """Stack equal runs on consecutive rows into rectangles: [(x, y, w, h)]."""
+    """Merge runs with equal x and width on consecutive rows into rectangles."""
     out = []
     for x, y, w in sorted(rs, key=lambda r: (r[1], r[0])):
         for i, (rx, ry, rw, rh) in enumerate(out):
@@ -192,7 +193,7 @@ def rects(rs):
 
 
 def svg():
-    """One path per layer and colour, all five frames in each path."""
+    """The strip as an SVG: one path per layer and colour, covering all five frames."""
     per_layer = [[] for _ in layers(0)]
     for k in range(N):
         for n, layer in enumerate(layers(k)):

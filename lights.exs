@@ -1,20 +1,26 @@
 defmodule Lights do
   @moduledoc """
-  The day-and-night switch: five 32x24 frames, day to night, in one strip.
+  Pixel art for the day/night switch on the blog: a house on a hill, drawn
+  at five times of day and stored as one horizontal strip of frames.
 
-      elixir lights.exs preview.png [scale]   an enlarged preview of the strip
-      elixir lights.exs                       the CSS variable (an SVG data URI)
+      elixir lights.exs                    # prints the --icon-lights line for style.css
+      elixir lights.exs preview.png [8]    # writes an enlarged PNG of all frames
 
-  The frames are painted back to front in layers (sky, stars, moon, sun,
-  cloud, hills, house), so the SVG can be painted the same way and stays
-  small.
+  The frames are painted from back to front in layers (sky, stars, moon,
+  sun, cloud, hills, house). The SVG is drawn in the same order, so no shape
+  needs holes for what lies in front of it, and the paths stay short.
+
+  The windowlight repository has the same code split into modules.
   """
 
-  # frame size and count: day, late afternoon, sunset, dusk, night
+  # Frame size in pixels and the number of frames: noon, late afternoon,
+  # sunset, dusk and night.
   @w 32
   @h 24
   @n 5
 
+  # Sky colours, one list per frame, with five horizontal bands from the top
+  # of the picture down.
   @sky [
     ~w(#39f #5af #7cf #9df #bef),
     ~w(#58b #89b #b9a #eb9 #fa7),
@@ -22,9 +28,11 @@ defmodule Lights do
     ~w(#102 #213 #325 #436 #647),
     ~w(#002 #113 #214 #315 #416)
   ]
-  # rows where the bands start
+  # First row of each band, followed by the picture height.
   @sky_edges [0, 4, 8, 11, 14, @h]
 
+  # Colours of everything else, again one entry per frame. A nil entry leaves
+  # that part out of the frame, which is how the cloud disappears at night.
   @colours %{
     back: ~w(#393 #373 #423 #213 #102),
     backtop: ~w(#5b5 #594 #634 #324 #213),
@@ -40,8 +48,13 @@ defmodule Lights do
     cloudlow: ["#cef", "#edb", "#e8a", "#436", nil]
   }
 
+  # The sun is placed by its centre, the moon by the top-left corner of its
+  # 7x7 grid. The sun sinks over the first three frames, and the moon appears
+  # in the last two.
   @sun [{10, 5, "#ff6", "#fc0"}, {12, 9, "#fe5", "#f90"}, {16, 14, "#fc3", "#f60"}, nil, nil]
   @moon [nil, nil, nil, {6, 4, "#998", "#776"}, {6, 4, "#ffc", "#cc9"}]
+  # Stars as {x, y, colour}. In the last frame the star at @sparkle also gets
+  # a faint cross around it.
   @stars [
     [],
     [],
@@ -58,15 +71,20 @@ defmodule Lights do
       {17, 11, "#99c"}
     ]
   ]
-  # one brighter star, a small cross
+  # Position of the twinkling star, by frame.
   @sparkle [nil, nil, nil, nil, {30, 1}]
 
+  # Hill outlines: for each of the 32 columns, the row where the grass starts.
+  # The back hill reaches down to the front hill, the front hill to the bottom
+  # edge of the picture.
   @back [15, 14, 13, 13, 12, 12, 12, 12, 12, 12, 12, 13, 13, 14, 14, 15] ++
           [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 24, 24, 24, 24, 24, 24]
   @front List.duplicate(21, 6) ++ List.duplicate(20, 5) ++ List.duplicate(19, 3) ++
            List.duplicate(18, 3) ++ List.duplicate(17, 15)
 
-  # it stands on the front hill, which starts at y = 17
+  # The house as a character grid with its top-left corner at @house_at. Its
+  # last row is row 16, so it stands directly on the front hill, which starts
+  # at row 17 under the house. @house_key maps each character to a colour entry.
   @house [
     ".......cc..",
     ".....r.cc..",
@@ -91,6 +109,7 @@ defmodule Lights do
     "d" => :door
   }
 
+  # In the cloud, # is the lit top and o the shaded underside.
   @cloud [
     "....##....",
     "..######..",
@@ -99,6 +118,7 @@ defmodule Lights do
   ]
   @cloud_at {19, 1}
 
+  # The sun's disc. sun/1 paints the outermost pixels in the rim colour.
   @disc [
     "..xxx..",
     ".xxxxx.",
@@ -109,7 +129,7 @@ defmodule Lights do
     "..xxx.."
   ]
 
-  # the lit part "x" and its inner edge "e"
+  # The moon: x is the lit surface and e the darker inner edge of the crescent.
   @crescent [
     "..xxx..",
     ".xxe...",
@@ -124,7 +144,12 @@ defmodule Lights do
   def main([path]), do: preview(path, 8)
   def main([path, scale | _]), do: preview(path, String.to_integer(scale))
 
-  @doc "The frame's layers, back to front, each a list of {x, y, colour}."
+  @doc """
+  Returns the layers of frame `k` in painting order, from the sky to the house.
+
+  Each layer is a list of `{x, y, colour}` points, and a point in a later layer
+  covers whatever an earlier layer painted at the same place.
+  """
   def layers(k) do
     [
       sky(k),
@@ -132,7 +157,7 @@ defmodule Lights do
       moon(k),
       sun(k),
       cloud(k),
-      # each hill is painted down to where the next one hides it
+      # The back hill ends where the front hill's outline begins.
       hill(@back, @front, @colours[:back], @colours[:backtop], k),
       hill(@front, List.duplicate(@h, @w), @colours[:front], @colours[:fronttop], k),
       house(k)
@@ -214,16 +239,18 @@ defmodule Lights do
         do: {x0 + i, y0 + j, Enum.at(@colours[@house_key[ch]], k)}
   end
 
-  # {character, column, row} for every character of a little drawing.
+  # {character, column, row} for every character of a grid.
   defp cells(rows) do
     for {row, j} <- Enum.with_index(rows),
         {ch, i} <- Enum.with_index(String.graphemes(row)),
         do: {ch, i, j}
   end
 
+  # Both outputs ignore points outside the 32x24 frame.
   defp inside?({x, y, _colour}), do: x in 0..(@w - 1) and y in 0..(@h - 1)
 
-  # Colour by pixel, the later layers painted over the earlier ones.
+  # Frame k as a map from {x, y} to the colour of the topmost layer there.
+  # Only the PNG preview needs this; the SVG keeps the layers.
   defp flat(k) do
     for layer <- layers(k), {x, y, colour} = point <- layer, inside?(point), into: %{} do
       {{x, y}, colour}
@@ -232,7 +259,14 @@ defmodule Lights do
 
   # The SVG
 
-  @doc "The strip as an SVG data URI: one path per layer and colour, all five frames in each path."
+  @doc """
+  Returns all frames as one SVG, URL-encoded for a `data:` URI.
+
+  Frame `k` is moved 32 * `k` units to the right, so the frames line up in a
+  160 x 24 view box. Points of the same layer and colour are collected across
+  all frames before they are converted into paths, which keeps the number of
+  `<path>` elements small.
+  """
   def svg do
     paths =
       0..(@n - 1)
@@ -250,11 +284,13 @@ defmodule Lights do
     |> String.replace(">", "%3E")
   end
 
-  # A frame's layer moved to the frame's place in the strip.
+  # Moves a layer of frame k to that frame's place in the strip.
   defp shift(layer, k) do
     for {x, y, c} = point <- layer, inside?(point), do: {x + k * @w, y, c}
   end
 
+  # One path per colour. Runs are sorted by colour first, so chunk_by sees all
+  # runs of a colour in one block.
   defp layer_paths(points) do
     points
     |> runs()
@@ -262,7 +298,8 @@ defmodule Lights do
     |> Enum.map(fn [{_, _, _, colour} | _] = runs -> path(colour, runs) end)
   end
 
-  # Merges pixels into horizontal runs: [{x, y, width, colour}], by colour.
+  # Horizontal runs {x, y, width, colour}: neighbouring points of one colour on
+  # the same row are joined.
   defp runs(points) do
     points
     |> Enum.uniq()
@@ -274,8 +311,9 @@ defmodule Lights do
     |> Enum.reverse()
   end
 
-  # Stacks equal runs on consecutive rows into rectangles: [{x, y, w, h}].
-  # The open rectangles are kept by where their next row would have to be.
+  # Runs with the same x and width on consecutive rows are merged into one
+  # rectangle {x, y, width, height}. The map key is the row the next run would
+  # need to be on to extend the rectangle.
   defp rects(runs) do
     runs
     |> Enum.sort_by(fn {x, y, _w} -> {y, x} end)
@@ -288,6 +326,9 @@ defmodule Lights do
     |> Map.values()
   end
 
+  # The first rectangle starts with an absolute move (M) and every later one
+  # with a relative move (m) from the previous rectangle, because the offsets
+  # are usually shorter to write than the coordinates.
   defp path(colour, runs) do
     {moves, _last} =
       runs
@@ -302,9 +343,16 @@ defmodule Lights do
     "<path fill='#{colour}' d='#{Enum.join(moves)}'/>"
   end
 
-  # The preview, a PNG written by hand: no image library needed.
+  # The preview
 
-  @doc "Writes an enlarged preview of the strip, frames side by side on grey."
+  # PNG preview, encoded directly so that no image library is needed.
+  @doc """
+  Writes all frames side by side to a PNG at `path`.
+
+  Every pixel of the drawing becomes a `scale` x `scale` block, and the frames
+  are separated by a grey gap of a quarter of that size (at least one pixel).
+  The image is only meant for checking the drawing; the blog uses the SVG.
+  """
   def preview(path, scale) do
     gap = max(div(scale, 4), 1)
     frames = for k <- 0..(@n - 1), do: flat(k)
@@ -326,12 +374,16 @@ defmodule Lights do
     File.write!(path, png((@w * scale + gap) * @n - gap, @h * scale, rows))
   end
 
-  # "#abc" as the bytes <<0xaa, 0xbb, 0xcc>>; magenta shows a pixel left unpainted.
+  # A pixel that no layer paints is drawn in magenta, which makes holes in the
+  # scene obvious. For "#rgb", each hex digit d becomes the byte d * 17, so f
+  # gives 255.
   defp rgb(nil), do: rgb("#f0f")
   defp rgb("#" <> hex) do
     for <<digit <- hex>>, into: <<>>, do: <<String.to_integer(<<digit>>, 16) * 17>>
   end
 
+  # Smallest valid PNG for this purpose: 8-bit RGB without interlacing, every
+  # scanline prefixed with filter type 0, all pixel data in one IDAT chunk.
   defp png(width, height, rows) do
     pixels = for row <- rows, into: <<>>, do: <<0, row::binary>>
 
@@ -343,6 +395,7 @@ defmodule Lights do
     ]
   end
 
+  # The CRC covers the chunk type and data, not the length field.
   defp chunk(type, data) do
     [<<byte_size(data)::32>>, type, data, <<:erlang.crc32([type, data])::32>>]
   end

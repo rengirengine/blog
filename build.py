@@ -1,3 +1,11 @@
+"""Static site generator for the blog, the older Python version of build.exs.
+
+Every Markdown file in a subfolder of this directory becomes a post, rendered
+into the page layout of index.html, and the lists on the home page are filled
+with the newest posts and the archive. The finished site is written to _site/.
+
+    python3 build.py
+"""
 import html
 import os
 import posixpath
@@ -13,14 +21,17 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT_NAME = "_site"
 OUT = os.path.join(ROOT, OUT_NAME)
 
-URL = "https://canarikan.com/"  # where the site is published; the feed needs full addresses
-FEED = "feed.xml"  # the Atom feed; set URL to "" to go without one
-FEED_POSTS = 20  # how many posts the feed carries
-FRONT = 5  # how many posts the home page shows
-RECENT = 5  # how many posts the "Recent posts" lists show
+URL = "https://canarikan.com/"  # public address; feed entries need absolute links
+FEED = "feed.xml"  # name of the Atom feed; with URL = "" no feed is written
+FEED_POSTS = 20  # number of posts in the feed
+FRONT = 5  # number of posts on the home page
+RECENT = 5  # number of posts in the "Recent posts" lists
 MARKDOWN = (".md", ".markdown")
+# Top-level files and folders that belong to the tooling, not to the site.
 TOOLING = {"node_modules", "venv", "__pycache__", "package.json", "package-lock.json",
            "wrangler.toml", "wrangler.json", "wrangler.jsonc"}
+# Cloudflare Pages reads these from the root of the output, so they are
+# published although their names start with an underscore.
 CLOUDFLARE = {"_headers", "_redirects"}
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
@@ -47,8 +58,8 @@ RE_NOTEDEF = re.compile(r"^ {0,3}\[\^([^\]\s]+)\]:[ \t]?(.*)$")
 RE_TABLE_DELIM = re.compile(r"^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")
 RE_TASK = re.compile(r"^\[([ xX])\][ \t]+")
 RE_WIKI = re.compile(r"\[\[([^\[\]\n]+)\]\]")
-# A [[link]] is written out with this mark in place of its address, which is
-# only known once every post has been read; see Names.
+# Placeholder for the address of a [[link]]. The target is known only after
+# every post has been read, so Names replaces the mark later.
 WIKI_MARK = ""
 RE_WIKI_LINK = re.compile(r'<a href="%s(\d+)%s">(.*?)</a>' % (WIKI_MARK, WIKI_MARK), re.S)
 RE_DATE_PREFIX = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}[-_ ]*")
@@ -553,8 +564,8 @@ class Markdown(object):
         return '<section class="footnotes">\n<ol>\n%s\n</ol>\n</section>' % "\n".join(items)
 
     def figure(self, text):
-        # An image standing alone in its paragraph becomes a figure. Its title,
-        # if it has one, is shown as the caption, and the picture links to the
+        # An image that is alone in its paragraph becomes a <figure>. Its title,
+        # if there is one, becomes the caption, and the picture links to the
         # full-size file unless the author already put it inside a link.
         m = RE_FIGURE.match(text.strip())
         if not m or bool(m.group(1)) != bool(m.group(3)):
@@ -597,9 +608,9 @@ class Markdown(object):
         return hid
 
     def wikilink(self, raw):
-        # [[name]], [[name|shown text]], [[name#heading]] or [[#heading]].
-        # Without shown text the link reads as typed, minus any folders and
-        # .md, with "›" for the "#".
+        # Accepted forms: [[name]], [[name|shown text]], [[name#heading]] and
+        # [[#heading]]. Without shown text, the link text is the target as
+        # typed, minus folders and .md, with "›" in place of "#".
         raw = unescape_md(raw)
         target, _, alias = raw.partition("|")
         target, _, fragment = target.partition("#")
@@ -852,10 +863,10 @@ class Markdown(object):
         return (hit[0], hit[1], i) if hit else None
 
     def loose_image(self, text, i):
-        # CommonMark wants <...> around a destination that contains spaces, but
-        # names like "Screenshot 2026-11-07 at 10.00.00.png" are common enough
-        # that an image takes them as they are: everything up to the matching
-        # ")", minus an optional quoted title at the end.
+        # CommonMark requires <...> around a destination with spaces, but file
+        # names such as "Screenshot 2026-11-07 at 10.00.00.png" are common, so
+        # an image destination may contain bare spaces. It extends to the
+        # matching ")", minus an optional quoted title at the end.
         n, k, depth = len(text), i + 1, 0
         while k < n and text[k] != "\n":
             if text[k] == "\\":
@@ -1005,9 +1016,9 @@ def read_post(path, rel, taken_ids):
     post.body = md.convert(body)
     post.headings = md.headings
     post.wikilinks = md.wikilinks
-    # The description goes in the page's <meta>; the summary is what the
-    # home page and the feed show. Both are the front matter's description
-    # if there is one, otherwise the start of the first paragraph.
+    # The description goes into the page's <meta> tag and the summary onto
+    # the home page and into the feed. Both are the front matter's description
+    # if it has one; otherwise they are the start of the first paragraph.
     lead = meta.get("description")
     if lead:
         post.description = post.summary = lead
@@ -1030,19 +1041,22 @@ def shorten(text, limit):
 
 
 def name_key(s):
-    # "A Static Site", "a-static-site" and "a_static_site" are the same name,
-    # and so are "İstanbul" and "istanbul".
+    # Normalised form of a name. "A Static Site", "a-static-site" and
+    # "a_static_site" give the same key, and so do "İstanbul" and "istanbul".
     s = unicodedata.normalize("NFKD", s.casefold())
     s = "".join(c for c in s if not unicodedata.combining(c))
     return " ".join(re.sub(r"[\W_]+", " ", s).split())
 
 
 class Names(object):
-    """Works out which post a [[link]] means. A name can be the post's file
-    name, with or without its date, or its title; case, accents and
-    punctuation don't matter. Put folders in front ([[notes/zig/comptime]],
-    from the top or from the linking post's folder) to pick between posts
-    with the same name. "#heading" links to a heading by its text."""
+    """Resolves the targets of [[wiki links]].
+
+    A link can name a post by its file name, with or without the date prefix,
+    or by its title, and case, accents and punctuation are ignored. When two
+    posts share a name, a folder path in front of it selects one
+    ([[notes/zig/comptime]]), counted from the top of the site or from the
+    folder of the linking post. A "#heading" suffix links to a heading of the
+    target by its text."""
 
     def __init__(self, posts, drafts):
         self.posts = posts
@@ -1131,10 +1145,11 @@ def md_to_html(url):
 
 
 def image_finder(post_rel):
-    """Returns a function that, given an image URL from the post at post_rel,
-    gives the picture's (width, height), or None for remote images and
-    formats it can't read. Local images that won't be published get a
-    warning, since they would show up as broken pictures."""
+    """Returns a function from an image address in the post at post_rel to the
+    picture's (width, height), or None for remote images and unknown formats.
+
+    A local image that is missing from the published output produces a
+    warning, because it would appear as a broken picture."""
     here = os.path.dirname(post_rel)
 
     def find(url):
@@ -1165,7 +1180,7 @@ def image_finder(post_rel):
 
 
 def image_size(path):
-    """(width, height) of a PNG, GIF, JPEG, WebP or SVG file, or None."""
+    """(width, height) of a PNG, GIF, JPEG, WebP or SVG file, read from its header, or None."""
     try:
         with open(path, "rb") as fh:
             head = fh.read(30)
@@ -1200,9 +1215,10 @@ def webp_size(head):
 
 
 def jpeg_size(fh):
-    # Walk the segments up to the frame header. Phone pictures are often
-    # stored sideways with an Exif note to turn them, and browsers do turn
-    # them, so the width and height are swapped for those.
+    # Walk the JPEG segments up to the frame header. Phone cameras often
+    # store portrait photos sideways together with an Exif orientation tag,
+    # and browsers rotate them for display, so for orientations 5 to 8 the
+    # width and height are swapped.
     fh.seek(2)
     turned = False
     while True:
@@ -1279,11 +1295,11 @@ def rebase(chunk, root):
     return re.sub(r'(\s(?:href|src)=")([^"]*)(")', fix, chunk)
 
 
-# Every page is written twice: as itself, and as its twin with the lights the
-# other way round (Storage.html and Storage.flip.html). The switch in the
-# header (#lights) links each to the other, and a twin's links to pages lead
-# to their twins, so the lights stay as they are set from page to page,
-# without a script.
+# Theme switching without JavaScript. Every page is written twice, once as
+# itself and once as a twin in the other theme (notes.html and
+# notes.flip.html). The switch in the header links each page to its twin, and
+# inside a twin every link to another page of the site points to that page's
+# twin, so the chosen theme stays in effect from page to page.
 FLIP = ".flip.html"
 
 
@@ -1292,7 +1308,8 @@ def flip_name(name):
 
 
 def write_page(rel, page, pages):
-    """Writes the page at rel (a path in the site) and its twin; pages are all the pages' paths."""
+    """Writes the page at rel and its twin. pages holds all page paths and
+    decides which links in the twin are rewritten."""
     name = posixpath.basename(rel)
     twin = posixpath.join(posixpath.dirname(rel), flip_name(name))
     for path, text in ((rel, set_switch(page, flip_name(name))), (twin, flipped(page, rel, pages))):
@@ -1303,7 +1320,7 @@ def write_page(rel, page, pages):
 
 
 def set_switch(page, target):
-    """Points the switch at target, a page in the same folder."""
+    """Points the theme switch (#lights) at target, a page in the same folder."""
     href = ' href="%s#lights"' % esc_attr(quote(target, safe="/"))
     return re.sub(r'<a\b[^>]*\bid="lights"[^>]*>',
                   lambda m: re.sub(r'\shref="[^"]*"', lambda _: href, m.group(0), count=1),
@@ -1311,7 +1328,7 @@ def set_switch(page, target):
 
 
 def flipped(page, rel, pages):
-    """The twin of the page at rel."""
+    """The twin of the page at rel, in the other theme."""
     here = posixpath.dirname(rel)
 
     def fix(m):
@@ -1331,7 +1348,7 @@ def flipped(page, rel, pages):
     page = re.sub(r'(\shref=")([^"]*)(")', fix, page)
     page = set_switch(page, posixpath.basename(rel))
     page = re.sub(r"<html\b[^>]*>", mark, page, count=1)
-    # one address for search engines: the page's own
+    # search engines should index each page only once, under its own address
     return page.replace("</head>", '<meta name="robots" content="noindex">\n</head>', 1)
 
 
@@ -1366,8 +1383,9 @@ class Site(object):
         self.author = author.group(1).strip() if author else ""
         lang = re.search(r'\slang="([^"]*)"', self.html_tag)
         self.lang = lang.group(1) if lang else ""
-        # Ids used by index.html and by the post template below, so that
-        # headings in a post never take one of them.
+        # Ids already used by index.html and the post template. Headings in a
+        # post must not reuse them, which is why "print" and "contents" are
+        # added here.
         self.ids = set(re.findall(r'\sid="([^"]+)"', index)) | {"print", "contents"}
 
     def page(self, post, prev, nxt, recent):
@@ -1488,7 +1506,8 @@ class Site(object):
 
 
 def toc_html(headings, pad):
-    # The two top heading levels of a post, nested, if there are at least two.
+    # Table of contents from the two highest heading levels of the post. It
+    # is left out when it would have fewer than two entries.
     if not headings:
         return ""
     top = min(level for level, _, _ in headings)
@@ -1530,8 +1549,9 @@ def recent_items(recent, href, here=None):
 
 
 def front_html(posts, opening, pad):
-    # The home page's list: for each post its title, when and where it was
-    # filed, its summary and a link to the rest.
+    # The list of newest posts on the home page. Each entry shows the title,
+    # date, folder and summary, followed by a "Read more" link with the word
+    # count.
     lines = [opening]
     for p in posts:
         href = esc_attr(quote(p.out, safe="/"))
@@ -1552,8 +1572,8 @@ def front_html(posts, opening, pad):
 
 
 def absolute(fragment, base):
-    # A feed reader shows a post away from its page, so every address in
-    # it has to be a full one.
+    # A feed reader shows the post outside its page, so relative addresses
+    # in the content are made absolute.
     def attr(m):
         return m.group(1) + esc_attr(urljoin(base, html.unescape(m.group(2)))) + m.group(3)
 
@@ -1564,8 +1584,9 @@ def absolute(fragment, base):
 
 
 def feed_xml(site, posts):
-    # An Atom feed with the whole text of the newest posts. Only posts with a
-    # date are in it; they carry no time of day, so every time is midnight.
+    # Atom feed with the full text of the newest posts. Only dated posts are
+    # included, and because a post date has no time of day, every timestamp
+    # is midnight UTC.
     def stamp(d):
         return d.isoformat() + "T00:00:00Z"
 
@@ -1621,8 +1642,9 @@ def list_slots(index, name):
 
 
 def fill(index, name, make):
-    # Swaps every <ul class="name">...</ul> in index.html for make(opening
-    # tag, indentation), keeping the opening tag as the author wrote it.
+    # Replaces every <ul class="name">...</ul> in index.html with the result
+    # of make(opening_tag, indentation). The opening tag is passed on as
+    # written, so its other attributes are kept.
     out, at = [], 0
     for m in list_slots(index, name):
         if m.start() < at:
@@ -1722,7 +1744,7 @@ def main():
             warn("%s and %s both become %s; keeping the first" % (seen[post.out], rel, post.out))
             continue
         seen[post.out] = rel
-        # The source goes out too, for the "Download as Markdown" link.
+        # The Markdown source is published as well, for the download link.
         dst = os.path.join(OUT, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy2(src, dst)
