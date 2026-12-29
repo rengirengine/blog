@@ -1,0 +1,116 @@
+/* feed.css
+
+   The RSS feed as a page, for someone who opens it in a browser: a feed reader
+   passes over this file. The colours and measures are those of style.css. */
+
+rss {
+  --ground: #dde2e5;
+  --face: #f7f8f9;
+  --bar: linear-gradient(#eceff1, #cfd6db);
+  --line: #4b565e;
+  --edge-2: #8d99a2;
+  --rule: #ccd3d8;
+  --ink: #15191c;
+  --dim: #4e5961;
+  --shade: rgb(0 0 0 / 0.36);
+
+  color-scheme: light dark;
+  display: block;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 25px 15px;
+  background: var(--ground);
+  color: var(--ink);
+  font: 11px/20px Tahoma, Verdana, Geneva, "DejaVu Sans", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  rss {
+    --ground: #0c0f15;
+    --face: #1e242e;
+    --bar: linear-gradient(#343d4b, #272e3a);
+    --line: #05070a;
+    --edge-2: #57637a;
+    --rule: #10141b;
+    --ink: #eef1f6;
+    --dim: #a9b4c4;
+    --shade: rgb(0 0 0 / 0.6);
+  }
+}
+
+channel {
+  display: block;
+  max-width: 658px;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  background: var(--face);
+  box-shadow: 3px 4px 3px var(--shade);
+}
+
+channel > title {
+  display: block;
+  padding: 0 14px 0 36px;
+  border-bottom: 1px solid var(--edge-2);
+  background: url("../icons/feed.svg") 14px 50% / 16px 16px no-repeat, var(--bar);
+  font-weight: bold;
+  line-height: 24px;
+}
+
+channel > title::after {
+  content: " :: RSS feed";
+}
+
+/* What to do with it, in place of what the site says about itself */
+channel > description {
+  display: block;
+  padding: 20px 14px;
+  font-size: 0;
+}
+
+channel > description::after {
+  content: "Add the address of this page to your feed reader, and my new posts will show up there.";
+  font-size: 14px;
+}
+
+channel > link,
+channel > language,
+item > link,
+guid,
+encoded {
+  display: none;
+}
+
+item {
+  display: grid;
+  grid-template-columns: 75px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--rule);
+}
+
+item > title,
+item > description {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+item > title {
+  font-weight: bold;
+  font-size: 12px;
+}
+
+item > description {
+  color: var(--dim);
+  line-height: 15px;
+}
+
+/* Only the day of "Tue, 29 Dec 2026 00:00:00 +0000": 11 letters, after 5 */
+pubDate {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  width: 11ch;
+  color: var(--dim);
+  font: 11px/20px Monaco, Consolas, "DejaVu Sans Mono", monospace;
+  text-indent: -5ch;
+  white-space: nowrap;
+}

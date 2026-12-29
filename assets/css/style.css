@@ -1,0 +1,1714 @@
+/* style.css
+
+   One idea: the field. It is a tray sunk into a solid block, and the page lies
+   in it, a panel in every corner: the name, the picture, the sheet, and a
+   screen with the Game of Life on it. They are solid: the marbles bounce off
+   them (marbles.css), and never roll behind anything there is to read.
+
+   The measure of the page is 5px, half a cell of that screen: every panel, gap,
+   bar and line of text is a whole number of them.
+
+   The grid, 1065px wide with 15px gutters:
+     the name     390px    the picture  130px
+     the sheet    660px, lying over the edge of the field
+     the screen   390px, in the last corner
+     the side     390px, below the screen and beside the sheet
+     the base     three panels of 345px under both
+   Below 1095px all of it is 930px wide; below 960px it is one column.
+   It is the same on every page, so nothing moves when a post is opened.
+   The marbles know where the panels are: after moving one, change
+   _tools/roll.py to match, run it, and then run _tools/halt.py.
+
+   A corner that points into the field is cut off; the others are square. The
+   light comes from the top left, as it does on the marbles: a panel has one
+   line around it, and its shadow falls to the right and below, nowhere else.
+
+   The type: Tahoma, 11px for what the site records, larger and bold for
+   titles; Verdana 13px for the text of a post. */
+
+/* Where there is no Tahoma, as on a phone: Verdana, made as narrow. Only for the
+   name and the tabs, whose size the marbles count on. */
+@font-face {
+  font-family: "Not Tahoma";
+  src: local("Verdana Bold"), local("Verdana-Bold"), local("DejaVu Sans Bold"), local("DejaVuSans-Bold");
+  font-weight: bold;
+  size-adjust: 89%;
+}
+
+/* Day and night. The .flip.html twin of a page has the other one. */
+
+:root {
+  --day: initial;
+  --night: ;
+
+  color-scheme: var(--day, light) var(--night, dark);
+
+  --field:  var(--day, #ffc400) var(--night, #1b46dc);
+  --block:  var(--day, #aeb8bf) var(--night, #151a22);
+  --ground: var(--day, #dde2e5) var(--night, #0c0f15);
+
+  --face:   var(--day, #f7f8f9) var(--night, #1e242e);
+  --bar:    var(--day, #eceff1) var(--night, #343d4b);
+  --bar-2:  var(--day, #cfd6db) var(--night, #272e3a);
+  --line:   var(--day, #4b565e) var(--night, #05070a);
+  --rule:   var(--day, #ccd3d8) var(--night, #10141b);
+  --well:   var(--day, #e6eaed) var(--night, #12161d);
+  --edge-2: var(--day, #8d99a2) var(--night, #57637a);
+  --shade:  rgb(0 0 0 / var(--day, 0.36) var(--night, 0.6));
+
+  --ink:    var(--day, #15191c) var(--night, #eef1f6);
+  --dim:    var(--day, #4e5961) var(--night, #a9b4c4);
+  --link:   var(--day, #f0a800) var(--night, #6c8fff);
+
+  --plate:  var(--day, #20262a) var(--night, #0d1118);
+  --lit:    var(--day, #ffc400) var(--night, #d3deff);
+
+  --ui: Tahoma, Verdana, Geneva, "DejaVu Sans", sans-serif;
+  --fixed: Tahoma, "Not Tahoma", var(--ui);
+  --text: Verdana, Geneva, "DejaVu Sans", sans-serif;
+  --mono: Monaco, Consolas, "DejaVu Sans Mono", monospace;
+
+  --top: 25px;           /* the block above the field */
+  --tray: 550px;         /* the field from wall to wall */
+  --head: 300px;         /* how much of it is open above the sheet */
+  --marble: 39px;
+  --width: 1065px;
+  --sheet: 660px;
+  --plate-width: 390px;
+  --plate-height: 90px;
+  --screen-width: 390px;
+  --screen-height: 210px;
+}
+
+@media screen and (prefers-color-scheme: light) {
+  :root.flip {
+    --day: ;
+    --night: initial;
+  }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --day: ;
+    --night: initial;
+  }
+
+  :root.flip {
+    --day: initial;
+    --night: ;
+  }
+}
+
+/* The block (hatched, as solid matter is in a drawing) with the field in it, the
+   ground that the page stands on, and the block again, at the foot */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  overflow: hidden scroll;
+  background: var(--ground);
+  color: var(--ink);
+  font: 11px/20px var(--ui);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  container-type: inline-size;
+  position: relative;
+  width: var(--width);
+  margin: 0 auto;
+  padding-top: var(--top);
+}
+
+body::before,
+#footer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw);
+  border: solid var(--line);
+  border-width: 1px 0 0;
+  background:
+    linear-gradient(color-mix(in srgb, var(--block) 88%, #0000) 0 0),
+    url("../graphics/hatch.svg") var(--block);
+}
+
+/* It ends with the field, and the two have their last line in common. */
+body::before {
+  box-sizing: border-box;
+  height: calc(var(--top) + var(--tray));
+  border-width: 0 0 1px;
+}
+
+/* The page has an odd width: in the middle of a window of an even one, every
+   edge would lie between two pixels. */
+@supports (width: round(1px, 1px)) {
+  body {
+    margin-left: round(down, (100% - var(--width)) / 2, 1px);
+  }
+
+  body::before,
+  #footer::before {
+    inset-inline: round(down, 50% - 50vw, 1px);
+  }
+}
+
+/* The shadow of the walls falls on the floor. */
+body::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: var(--top);
+  left: 0;
+  width: 100%;
+  height: var(--tray);
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line), inset 4px 5px 4px var(--shade);
+}
+
+#page {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--top));
+}
+
+#content {
+  outline: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: 1em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+:is(.tabs a, summary):focus-visible,
+.switch:focus-visible {
+  outline-offset: -4px;
+}
+
+:is(h1 a, .switch):focus-visible {
+  outline-color: currentcolor;
+}
+
+::selection {
+  background: var(--field);
+  color: var(--ink);
+}
+
+.item,
+.more a,
+.prose a,
+.text a,
+#footer a,
+section > h2 a,
+.crumbs a,
+.tools a,
+.print-note a {
+  text-decoration: underline 2px var(--link);
+  text-underline-offset: 3px;
+}
+
+/* On the block and the bars the yellow line would be lost. */
+:is(#footer, section > h2, .crumbs, .tools) a {
+  text-decoration: underline 1px;
+}
+
+:is(.more, .prose, .text, #footer, section > h2, .crumbs, .tools) a:hover {
+  background-color: var(--field);
+  box-shadow: -4px 0 var(--field), 4px 0 var(--field);
+  color: var(--ink);
+  text-decoration-color: #0000;
+}
+
+.skip {
+  position: absolute;
+  z-index: 3;
+  left: -999em;
+}
+
+.skip:focus {
+  top: 0;
+  left: 0;
+  padding: 0 15px;
+  background: var(--ink);
+  color: var(--face);
+}
+
+/* A panel: one line around it, and its shadow. The blur is no wider than the
+   shadow is moved, so that none of it comes out on the side of the light. */
+
+.sheet,
+.switch,
+:is(.side, .base) section {
+  border: 1px solid var(--line);
+  background: var(--face);
+  box-shadow: 3px 4px 3px var(--shade);
+}
+
+/* The corner is cut off together with the shadow behind it, and the line goes
+   on across it: at the top right, or for the picture at the bottom left. */
+
+.sheet {
+  position: relative;
+  clip-path: polygon(0 0, calc(100% - 15px) 0, calc(100% + 10px) 25px, calc(100% + 10px) calc(100% + 10px), 0 calc(100% + 10px));
+}
+
+.sheet::after,
+.tabs a::after,
+.switch::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 15px;
+  height: 15px;
+  background: linear-gradient(45deg, #0000 calc(50% - 1.25px), var(--line) calc(50% - 0.75px));
+  pointer-events: none;
+}
+
+.switch::after {
+  inset: auto auto -1px -1px;
+  rotate: 180deg;
+}
+
+/* The head: the name in one corner of the field, the lights in the other,
+   the tabs on the sheet */
+
+#header {
+  position: relative;
+  z-index: 1;
+  height: var(--head);
+}
+
+/* The plate with the name is all dark, and needs no line. Its shadow falls
+   from the cut corner, too. */
+#header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--plate-width);
+  height: var(--plate-height);
+  background: linear-gradient(315deg, #0000 10.36px, var(--plate) 10.86px);
+  filter: drop-shadow(3px 4px 1.5px var(--shade));
+}
+
+h1,
+#header p {
+  position: absolute;
+  left: 15px;
+  color: #fff;
+}
+
+h1 {
+  top: 11px;
+  font: bold 40px/45px var(--fixed);
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+
+#header p {
+  top: 58px;
+  font-size: 12px;
+}
+
+.tabs {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+}
+
+.tabs a {
+  position: relative;
+  height: 25px;
+  padding: 0 24px 0 14px;
+  border: solid var(--line);
+  border-width: 1px 1px 0;
+  background: var(--bar-2);
+  clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 15px, 100% calc(100% + 2px), 0 calc(100% + 2px));
+  font: bold 11px/24px var(--fixed);
+}
+
+/* One line between two. As wide as the words would leave them, they would not
+   end on a whole pixel. */
+.tabs a:first-child {
+  min-width: 75px;
+}
+
+.tabs a + a {
+  min-width: 85px;
+  margin-left: -1px;
+}
+
+/* It hangs on the wall at its right, where there is no floor for a shadow. */
+.switch {
+  --far: -512px;    /* the last of the five pictures */
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 130px;
+  height: 120px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% + 10px), 25px calc(100% + 10px), 0 calc(100% - 15px));
+  isolation: isolate;
+  scroll-margin-top: 100vh;
+}
+
+/* Behind the outline that a focused link has */
+.switch::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 128px;
+  height: 96px;
+  background: url("../icons/lights.png") var(--day, 0) var(--night, var(--far)) 0 / 640px 96px no-repeat;
+  image-rendering: pixelated;
+}
+
+.switch b {
+  position: absolute;
+  bottom: 0;
+  left: 19px;
+}
+
+.switch span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The twin runs through the five frames as it arrives (not in the archive,
+   where the address has to say #archive). */
+@media (prefers-reduced-motion: no-preference) {
+  .switch:target::before {
+    animation: lights 0.8s steps(4, jump-start);
+  }
+}
+
+@keyframes lights {
+  from {
+    background-position-x: var(--day, var(--far)) var(--night, 0);
+  }
+}
+
+/* The desk. While the list of posts is short, the links go under the sheet and
+   the side, as a base; a long list has them beside it. */
+
+.desk {
+  display: grid;
+  grid-template: auto / var(--sheet) minmax(0, 1fr);
+  gap: 15px;
+}
+
+/* At least as long as the field, so that all of its lower edge is covered. What
+   is left over goes to the welcome. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--sheet);
+  min-height: calc(var(--tray) + 15px - var(--head));
+}
+
+/* In a wide window every page is as long as the home page, or longer, so that
+   the sheet and the foot stay where they are from one page to the next. */
+@media screen and (min-width: 960px) {
+  #content {
+    min-height: calc(var(--tray) - var(--head) + 337px);
+  }
+
+  .sheet {
+    min-height: calc(var(--tray) - var(--head) + 176px);
+  }
+}
+
+#about {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.side {
+  align-content: start;
+  margin-top: calc(var(--tray) + 15px - var(--head));
+}
+
+#home:not(:has(.latest > li:nth-child(4))) > .side {
+  align-content: stretch;
+}
+
+.base {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.side,
+.base,
+.pager {
+  display: grid;
+  gap: 15px;
+}
+
+.desk:has(.latest > li:nth-child(6)) {
+  grid-template-rows: auto 1fr;
+
+  .sheet {
+    grid-row: 1 / 3;
+    align-self: start;
+  }
+
+  .side {
+    align-self: start;
+  }
+
+  .base {
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+}
+
+/* The bar over each part */
+
+section > :is(h2, .label),
+.crumbs,
+summary {
+  display: flex;
+  justify-content: space-between;
+  min-height: 25px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--edge-2);
+  background: linear-gradient(var(--bar), var(--bar-2));
+  font-weight: bold;
+  line-height: 24px;
+}
+
+section > h2 a,
+summary > .size {
+  font-weight: normal;
+}
+
+/* Between the bars of a sheet there is a line above, too. */
+.sheet > section + section > h2 {
+  min-height: 26px;
+  border-top: 1px solid var(--edge-2);
+}
+
+@media screen {
+  /* So there is between folders, on the line that ends the one before. */
+  .tree summary {
+    min-height: 26px;
+    margin-top: -1px;
+    border-top: 1px solid var(--edge-2);
+  }
+
+  .tree:not(.tree .tree) > li:first-child > details > summary {
+    min-height: 25px;
+    margin-top: 0;
+    border-top: 0;
+  }
+
+  /* The first bar of a sheet keeps clear of the corner that is cut off. */
+  .sheet > section:first-child > h2,
+  .crumbs {
+    padding-right: 24px;
+  }
+}
+
+section > p:not(.label) {
+  padding: 10px 14px 9px;
+  font-size: 12px;
+}
+
+.prose {
+  position: relative;
+  margin-block: auto;
+  padding: 20px 39px 25px 99px;
+  font: 14px/20px var(--ui);
+}
+
+.prose p:first-of-type {
+  margin-bottom: 10px;
+  font-size: 20px;
+  line-height: 30px;
+}
+
+.prose img {
+  position: absolute;
+  top: 25px;
+  left: 14px;
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+.latest:not(:empty) ~ .none,
+.latest:empty ~ .more,
+.tree:not(:empty) ~ .none {
+  display: none;
+}
+
+section > p:is(.more, .none) {
+  padding: 5px 14px 14px 99px;
+  font-size: 11px;
+}
+
+.none {
+  color: var(--dim);
+}
+
+/* Rows: a date, the item with its note below it, and its size. In the lists
+   with icons the date goes under the size, at the right. The whole row is the
+   link. */
+
+.rows > li {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  grid-template-columns: 75px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  padding: 7px 14px 7px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.rows > li:last-child {
+  border: 0;
+}
+
+.rows > li::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(var(--field) 0 0) 0 0 / 0 100% no-repeat;
+}
+
+.key,
+.size,
+.note {
+  color: var(--dim);
+}
+
+.item {
+  grid-column: 2;
+  justify-self: start;
+  max-width: 100%;
+  font-weight: bold;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.size {
+  grid-column: 3;
+  white-space: nowrap;
+}
+
+.note {
+  grid-column: 2;
+  grid-row: 2;
+  line-height: 15px;
+  overflow-wrap: anywhere;
+}
+
+.sub > .item {
+  margin-left: 20px;
+}
+
+#contents {
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--rule);
+}
+
+#contents .rows > li {
+  padding-block: 2px 3px;
+  border: 0;
+}
+
+#contents .rows {
+  padding-top: 7px;
+}
+
+/* The icon has a column of its own, so all three lists have the same edges. */
+.rows > :is(.pdf, .fork, .photo, .terminal, .gift, .feed) {
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  padding-block: 5px 4px;
+
+  .key {
+    grid-area: 2 / 3;
+    justify-self: end;
+    line-height: 15px;
+  }
+}
+
+/* The field runs out under a row, a few cells at a time. */
+.rows > li:has(a):hover::before,
+.rows > li:has(.item:focus-visible)::before {
+  background-size: 100% 100%;
+}
+
+.rows > li:has(a):hover > a.item {
+  text-decoration-color: #0000;
+}
+
+.rows > li:has(a):hover > :is(.key, .size, .note),
+.rows > li:has(.item:focus-visible) > :is(.key, .size, .note) {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rows > li:hover::before {
+    transition: background-size 0.16s steps(8);
+  }
+}
+
+.rows > .here {
+  background: var(--well);
+}
+
+.here > .item {
+  text-decoration: none;
+}
+
+/* What a link leads to */
+
+.rows > .pdf      { --icon: url("../icons/pdf.svg"); }
+.rows > .fork     { --icon: url("../icons/fork.svg"); }
+.rows > .photo    { --icon: url("../icons/photo.svg"); }
+.rows > .terminal { --icon: url("../icons/terminal.svg"); }
+.rows > .gift     { --icon: url("../icons/gift.svg"); }
+.mail             { --icon: url("../icons/mail.svg"); }
+.printer          { --icon: url("../icons/printer.svg"); }
+.markdown         { --icon: url("../icons/markdown.svg"); }
+.feed             { --icon: url("../icons/feed.svg"); }
+.folder           { --icon: url("../icons/folder.svg"); }
+
+details[open] > summary > .folder {
+  --icon: url("../icons/folder-open.svg");
+}
+
+section > p.mail:not(.label),
+:is(.printer, .markdown) a,
+a.feed,
+.folder {
+  padding-left: 22px;
+  background: var(--icon) 0 50% / 16px 16px no-repeat;
+}
+
+.rows > :is(.pdf, .fork, .photo, .terminal, .gift, .feed)::after {
+  content: "";
+  grid-area: 1 / 1;
+  height: 16px;
+  margin-top: 2px;
+  background: var(--icon) 0 0 / 16px 16px no-repeat;
+}
+
+section > p.mail:not(.label) {
+  padding: 5px 14px 9px 38px;
+  background-position: 14px 7px;
+}
+
+.tools a {
+  display: block;
+}
+
+/* The archive takes the place of the home page when it is asked for. */
+
+.switch[href$="#archive"] {
+  display: none;
+}
+
+@supports selector(:has(a)) {
+  #page:not(:has(#archive:target, #archive :target)) #archive,
+  #page:has(#archive:target, #archive :target) :is(#home, #lights) {
+    display: none;
+  }
+
+  @media screen {
+    #page:has(#archive:target, #archive :target) .switch[href$="#archive"] {
+      display: block;
+    }
+  }
+
+  body:not(:has(#archive:target, #archive :target)) > .skip[href="#archive"],
+  body:has(#archive:target, #archive :target) > .skip[href="#content"] {
+    display: none;
+  }
+}
+
+h1 a:hover {
+  color: var(--link);
+}
+
+.switch:hover,
+.tabs a:hover {
+  background-color: var(--field);
+}
+
+/* You are here: this tab is one piece with the sheet, and covers its line. */
+
+#page:has(#home):not(:has(#archive:target, #archive :target)) .tabs [href$="#home"],
+#page:has(#archive:target, #archive :target) .tabs [href$="#archive"] {
+  z-index: 1;
+  background: var(--bar);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 2px;
+    background: inherit;
+  }
+}
+
+#home,
+#archive {
+  outline: 0;
+  scroll-margin-top: 100vh;
+}
+
+/* The tab already says it; this is for those who cannot see the tab. */
+#archive > h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+#archive > .none {
+  padding: 10px 14px;
+}
+
+summary {
+  cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The folder of an address is as far down as the first one is, so that the page
+   does not move for that. */
+.tree li {
+  scroll-margin-top: calc(var(--top) + var(--head) + 1px);
+}
+
+.tree li:target > details > summary {
+  box-shadow: inset 5px 0 var(--field);
+}
+
+/* A post: where it is, its title and its facts, then the text, in line with
+   the titles of the lists */
+
+.post-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.post-head > * {
+  grid-column: 1 / -1;
+}
+
+.crumbs {
+  height: auto;
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+.post-head h2 {
+  padding: 24px 39px 21px 14px;
+  font: bold 28px/30px var(--ui);
+  letter-spacing: -1px;
+  overflow-wrap: break-word;
+}
+
+.post-head dl {
+  grid-area: 3 / 1;
+  display: flex;
+  gap: 0 20px;
+  padding-left: 14px;
+}
+
+.post-head :is(dt, dd) {
+  display: inline;
+}
+
+.post-head dt {
+  color: var(--dim);
+}
+
+.tools {
+  grid-area: 3 / 2;
+  display: flex;
+  gap: 15px;
+  padding-right: 14px;
+}
+
+.post-head :is(dl, .tools) {
+  align-items: center;
+  height: 30px;
+  border: solid var(--rule);
+  border-width: 1px 0;
+  background: var(--well);
+}
+
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 20px 14px 10px 99px;
+  font: 13px/20px var(--text);
+}
+
+.text > * {
+  grid-column: 1;
+  min-width: 0;
+  max-width: 525px;
+  margin-bottom: 15px;
+  overflow-wrap: break-word;
+}
+
+.text > pre,
+.text > .wide,
+.text > figure {
+  max-width: none;
+}
+
+.text > :is(h2, h3) {
+  margin: 10px 0 15px -85px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  max-width: none;
+  font: bold 18px/20px var(--ui);
+}
+
+.text:has(> h2) > h3,
+.text :is(h4, h5, h6) {
+  font-size: 13px;
+}
+
+.text :is(h4, h5, h6) {
+  margin-bottom: 0;
+  font-family: var(--ui);
+}
+
+.text > :is(h4, h5, h6) + :is(pre, .wide, figure) {
+  margin-top: 5px;
+}
+
+.text :is(h5, h6) {
+  color: var(--dim);
+}
+
+.text :target {
+  background: var(--field);
+  color: var(--ink);
+}
+
+.text :is(ul, ol) {
+  padding-left: 20px;
+}
+
+.text ul {
+  list-style: square;
+}
+
+.text ol {
+  list-style: decimal;
+}
+
+.text li::marker {
+  color: var(--dim);
+  font: 11px/0 var(--ui);
+}
+
+.text li > p + :is(p, ul, ol, pre, blockquote) {
+  margin-top: 10px;
+}
+
+.text li:has(> p) + li {
+  margin-top: 10px;
+}
+
+.text li:has(> input, > p:first-child > input) {
+  list-style: none;
+}
+
+.text input {
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin: 0 5px 0 -16px;
+  border: 1px solid var(--dim);
+  background: var(--well);
+  vertical-align: -1px;
+}
+
+.text input:checked {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--well);
+}
+
+.text blockquote {
+  padding-left: 15px;
+  border-left: 5px solid var(--edge-2);
+  color: var(--dim);
+}
+
+.text blockquote > * + * {
+  margin-top: 10px;
+}
+
+.text code {
+  font: 12px/1 var(--mono);
+}
+
+.post :is(h2, h3, h4, h5, h6) code {
+  font-size: 1em;
+}
+
+/* An edge in the shade for as long as there is more to scroll to */
+.text pre {
+  overflow-x: auto;
+  padding: 9px 14px;
+  border: 1px solid var(--edge-2);
+  background:
+    linear-gradient(90deg, #0000, var(--well) 50%) 100% 0 / 40px 100% no-repeat local,
+    linear-gradient(90deg, #0000, var(--shade)) 100% 0 / 12px 100% no-repeat,
+    var(--well);
+  font: 12px/15px var(--mono);
+  tab-size: 4;
+}
+
+.text pre code {
+  font: inherit;
+}
+
+/* Shaded at the edge while there is more of it, as code is */
+.text .wide {
+  overflow-x: auto;
+  background:
+    linear-gradient(90deg, #0000, var(--face) 50%) 100% 0 / 40px 100% no-repeat local,
+    linear-gradient(90deg, #0000, var(--shade)) calc(100% - 1px) 0 / 12px 100% no-repeat;
+}
+
+.text table {
+  min-width: 390px;
+  border-collapse: collapse;
+  border: 1px solid var(--edge-2);
+  font: 11px/20px var(--ui);
+}
+
+.text :is(th, td) {
+  padding: 2px 14px;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.text th {
+  background: linear-gradient(var(--bar), var(--bar-2));
+}
+
+.text img,
+.text svg,
+.text video {
+  max-width: 100%;
+  height: auto;
+}
+
+.text figure img {
+  display: block;
+}
+
+.text figcaption {
+  max-width: 525px;
+  padding-top: 5px;
+  color: var(--dim);
+  font: 11px/15px var(--ui);
+}
+
+.text hr:has(+ .footnotes) {
+  display: none;
+}
+
+.text hr {
+  height: 1px;
+  border: 0;
+  background: var(--rule);
+}
+
+.text sup {
+  font: 11px/0 var(--ui);
+  vertical-align: 5px;
+}
+
+.text .missing {
+  border-bottom: 1px dashed var(--dim);
+  color: var(--dim);
+  cursor: help;
+}
+
+.text .footnotes {
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+/* The foot: the block goes on, down to the end of the window. */
+
+#footer {
+  position: relative;
+  flex: 1 0 auto;
+  margin-top: 30px;
+}
+
+#footer p {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 15px;
+  padding: 10px 0 25px;
+}
+
+#footer p > * {
+  justify-self: start;
+  margin-left: 15px;
+}
+
+/* The same page, seven eighths the size; the type stays. */
+
+@media screen and (min-width: 960px) and (max-width: 1094px) {
+  :root {
+    --width: 930px;
+    --tray: 510px;
+    --head: 265px;
+    --marble: calc(39px * 930 / 1065);
+    --sheet: 575px;
+    --plate-width: 340px;
+    --plate-height: 80px;
+    --screen-width: 340px;
+  }
+
+  h1 {
+    top: 6px;
+    font-size: 36px;
+  }
+
+  #header p {
+    top: 49px;
+  }
+
+  /* The tabs a little shorter, and the picture without its edge, for the
+     marbles to have their room */
+  .tabs a:first-child {
+    min-width: 65px;
+    padding-right: 16px;
+  }
+
+  .tabs a + a {
+    min-width: 75px;
+    padding-right: 16px;
+  }
+
+  .switch {
+    width: 114px;
+    height: 105px;
+  }
+
+  .switch::before {
+    left: -8px;
+    clip-path: inset(0 8px 15px);
+  }
+
+  .switch b {
+    left: 11px;
+  }
+
+  .text table {
+    min-width: 100%;
+  }
+}
+
+/* One column: the picture moves onto the name plate, and the field is the
+   strip between that and the sheet, half as high as it is wide. All of it is a
+   whole number of cells wide, for the screen. */
+
+@media screen and (max-width: 959px) {
+  :root {
+    --width: min(100% - 30px, 660px);
+    --sheet: 100%;
+    --head: calc(var(--plate-height) + 50cqw + 25px);
+    --tray: calc(var(--head) + 50px);
+    --marble: calc(100cqw / 13);
+    --screen-width: 100%;
+  }
+
+  @supports (width: round(1px, 1px)) {
+    :root {
+      --width: round(down, min(100% - 30px, 660px), 10px);
+    }
+  }
+
+  .desk,
+  .desk:has(.latest > li:nth-child(6)) {
+    grid-template: none / minmax(0, 1fr);
+  }
+
+  .desk .sheet,
+  .desk .base {
+    grid-area: auto !important;
+  }
+
+  .side {
+    margin-top: 0;
+  }
+
+  #header::before {
+    width: 100%;
+    clip-path: inset(0 0 -10px);
+  }
+
+  .switch {
+    --far: -256px;
+    top: 12px;
+    right: 20px;
+    width: 64px;
+    height: 68px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    clip-path: none;
+    color: #fff;
+  }
+
+  .switch:focus-visible {
+    outline-offset: 1px;
+  }
+
+  .switch::before {
+    width: 64px;
+    height: 48px;
+    background-size: 320px 48px;
+  }
+
+  .switch::after {
+    content: none;
+  }
+
+  .text table {
+    min-width: 100%;
+  }
+
+  .switch:hover {
+    background: none;
+    color: var(--link);
+  }
+
+  .switch b {
+    left: 0;
+    font: 11px/15px var(--ui);
+    white-space: nowrap;
+  }
+
+  #footer p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 10px;
+    padding-inline: 14px;
+  }
+
+  #footer p > * {
+    margin-left: 0;
+  }
+
+  .base,
+  .desk:has(.latest > li:nth-child(6)) .base {
+    grid-template: auto 1fr / repeat(2, minmax(0, 1fr));
+  }
+
+  #elsewhere {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
+
+/* A phone */
+
+@media screen and (max-width: 599px) {
+  :root {
+    --top: 10px;
+    --width: calc(100% - 20px);
+  }
+
+  @supports (width: round(1px, 1px)) {
+    :root {
+      --width: round(down, 100% - 20px, 10px);
+    }
+  }
+
+  h1 {
+    top: 17px;
+    left: 14px;
+    font-size: min(27px, (100cqw - 100px) / 8.6);
+    line-height: 30px;
+  }
+
+  #header p {
+    top: 49px;
+    left: 14px;
+  }
+
+  .switch {
+    right: 14px;
+  }
+
+  .prose {
+    padding: 15px 14px 14px;
+  }
+
+  .prose img {
+    position: static;
+    float: left;
+    margin: 5px 14px 5px 0;
+  }
+
+  .prose p:first-of-type {
+    font-size: 18px;
+    line-height: 25px;
+  }
+
+  .prose p:last-of-type {
+    clear: left;
+  }
+
+  .base,
+  .desk:has(.latest > li:nth-child(6)) .base {
+    grid-template: none / minmax(0, 1fr);
+  }
+
+  #elsewhere {
+    grid-area: auto;
+  }
+
+  /* The words of a post follow its date, above the title. */
+  .rows > .post {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    :is(.item, .note) {
+      grid-column: 1 / -1;
+    }
+
+    .item {
+      grid-row: 2;
+    }
+
+    .size {
+      grid-column: 2;
+      justify-self: end;
+    }
+
+    .note {
+      grid-row: 3;
+    }
+  }
+
+  section > p:is(.more, .none) {
+    padding-left: 14px;
+  }
+
+  #contents .rows > li {
+    grid-template-columns: 0 minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .post-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .post-head h2 {
+    padding: 19px 14px 16px;
+    font-size: 24px;
+    line-height: 25px;
+  }
+
+  .post-head :is(dl, .tools) {
+    grid-area: auto;
+    padding-inline: 14px;
+  }
+
+  .tools {
+    margin-top: -1px;
+  }
+
+  .text {
+    padding: 15px 14px 0;
+  }
+
+  .text > :is(h2, h3) {
+    margin-left: 0;
+  }
+
+  .text > pre {
+    margin-inline: -14px;
+    border-inline: 0;
+  }
+}
+
+/* Print, and the preview of it at #print: the name, the post, nothing else */
+
+.print-note {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 2cm;
+  }
+
+  :root {
+    --width: auto;
+    --top: 0px;
+    --sheet: none;
+    --ink: #000;
+    --dim: #444;
+    --rule: #bbb;
+    --well: #fff;
+  }
+
+  html {
+    background: none;
+  }
+
+  body {
+    container-type: normal;
+  }
+
+  #page,
+  .desk,
+  .side,
+  .base,
+  .text {
+    display: block;
+  }
+
+  .tabs,
+  .switch,
+  .crumbs,
+  .tools,
+  .post #contents,
+  .post ~ *,
+  .more,
+  .note,
+  .back,
+  a.feed,
+  .rows > .feed,
+  .skip,
+  #footer a,
+  body::before,
+  body::after,
+  #footer::before,
+  .sheet::after,
+  #header::before {
+    display: none;
+  }
+
+  #header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    align-items: baseline;
+    height: auto;
+    padding-bottom: 24px;
+  }
+
+  h1,
+  #header p {
+    position: static;
+    color: #000;
+  }
+
+  .sheet {
+    min-height: 0;
+    clip-path: none;
+  }
+
+  .sheet,
+  :is(.side, .base) section,
+  .text,
+  .rows > li,
+  section > p:not(.label) {
+    padding-inline: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .post-head :is(h2, dl) {
+    padding-inline: 0;
+  }
+
+  .post-head dl {
+    background: none;
+  }
+
+  #footer p > * {
+    margin-left: 0;
+  }
+
+  .text input {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  section > :is(h2, .label),
+  summary {
+    margin-top: 12px;
+    padding-inline: 0;
+    background: none;
+  }
+
+  .side {
+    margin-top: 0;
+  }
+
+  .prose {
+    padding: 12px 0 0 84px;
+  }
+
+  .prose img {
+    left: 0;
+  }
+
+  section > p.mail:not(.label) {
+    padding-left: 22px;
+    background-position-x: 0;
+  }
+
+  .text {
+    font-size: 11pt;
+    line-height: 1.5;
+  }
+
+  .text > * {
+    max-width: none;
+  }
+
+  .text > :is(h2, h3) {
+    margin-left: 0;
+  }
+
+  .text pre {
+    white-space: pre-wrap;
+  }
+
+  .text .wide {
+    background: none;
+  }
+
+  .text a[href^="http"]::after {
+    content: " <" attr(href) ">";
+    font: 9pt var(--ui);
+    word-break: break-all;
+  }
+
+  .text figure a::after {
+    content: none;
+  }
+
+  .text :is(h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+
+  .text :is(pre, figure, blockquote, tr, li),
+  .rows > li {
+    break-inside: avoid;
+  }
+}
+
+/* Forced colours: no pictures of edges, so real ones */
+@media (forced-colors: active) {
+  body::before,
+  #footer::before {
+    border: 0;
+  }
+
+  .sheet,
+  .switch,
+  .tabs a {
+    clip-path: none;
+  }
+
+  #page:has(#home):not(:has(#archive:target, #archive :target)) .tabs [href$="#home"],
+  #page:has(#archive:target, #archive :target) .tabs [href$="#archive"] {
+    border-top-width: 5px;
+    line-height: 20px;
+  }
+
+  .text input:checked {
+    background: CanvasText;
+  }
+}
+
+/* The preview is always day: ink on paper. */
+@media screen {
+  :root:has(#print:target) {
+    --day: initial;
+    --night: ;
+    --width: auto;
+    --top: 0px;
+
+    background: #fff;
+
+    .print-note {
+      display: block;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding: 2px 14px 2px 38px;
+      border-bottom: 1px solid var(--line);
+      background:
+        url("../icons/printer.svg") 14px 4px / 16px 16px no-repeat,
+        linear-gradient(var(--bar), var(--bar-2));
+    }
+
+    #page {
+      max-width: 660px;
+      min-height: 0;
+      margin: 0 auto;
+      padding: 45px 15px 15px;
+    }
+
+    .tabs,
+    .switch,
+    .crumbs,
+    .tools,
+    .post #contents,
+    .post ~ *,
+    .back,
+    .skip,
+    #footer a,
+    body::before,
+    body::after,
+    #footer::before,
+    .sheet::after,
+    #header::before {
+      display: none;
+    }
+
+    #content,
+    .sheet {
+      min-height: 0;
+    }
+
+    .sheet {
+      border: 0;
+      background: none;
+      box-shadow: none;
+      clip-path: none;
+    }
+
+    #header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 24px;
+      align-items: baseline;
+      height: auto;
+      padding-bottom: 24px;
+    }
+
+    h1,
+    #header p {
+      position: static;
+      color: var(--ink);
+    }
+
+    .desk {
+      display: block;
+    }
+
+    .post-head :is(h2, dl),
+    .text {
+      padding-inline: 0;
+    }
+
+    #footer p {
+      display: flex;
+      justify-content: start;
+      gap: 0 24px;
+    }
+
+    #footer p > * {
+      margin-left: 0;
+    }
+
+    .post-head dl {
+      background: none;
+    }
+
+    .text > * {
+      max-width: none;
+    }
+
+    .text > :is(h2, h3) {
+      margin-left: 0;
+    }
+
+    .text pre {
+      white-space: pre-wrap;
+    }
+
+    .text .wide {
+      background: none;
+    }
+
+    .text a[href^="http"]::after {
+      content: " <" attr(href) ">";
+      font: 11px var(--ui);
+      word-break: break-all;
+    }
+
+    .text figure a::after {
+      content: none;
+    }
+
+    /* Following a footnote would close the preview. */
+    .text a[href^="#"] {
+      pointer-events: none;
+    }
+  }
+}

@@ -1,11 +1,3 @@
-"""Static site generator for the blog, the older Python version of build.exs.
-
-Every Markdown file in a subfolder of this directory becomes a post, rendered
-into the page layout of index.html, and the lists on the home page are filled
-with the newest posts and the archive. The finished site is written to _site/.
-
-    python3 build.py
-"""
 import html
 import os
 import posixpath
@@ -14,24 +6,23 @@ import shutil
 import struct
 import sys
 import unicodedata
-from datetime import date
-from urllib.parse import quote, unquote, urljoin
+from datetime import date, datetime, timezone
+from email.utils import format_datetime
+from urllib.parse import quote, unquote
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT_NAME = "_site"
 OUT = os.path.join(ROOT, OUT_NAME)
 
-URL = "https://canarikan.com/"  # public address; feed entries need absolute links
-FEED = "feed.xml"  # name of the Atom feed; with URL = "" no feed is written
-FEED_POSTS = 20  # number of posts in the feed
-FRONT = 5  # number of posts on the home page
-RECENT = 5  # number of posts in the "Recent posts" lists
+URL = "https://canarikan.com/"  # where the site is published; the feed needs full addresses
+FEED = "rss.xml"  # the RSS feed; set URL to "" to go without one
+FEED_POSTS = 20  # how many posts the feed carries
+FRONT = 12  # how many posts the home page shows
+RECENT = 5  # how many posts the "Recent posts" lists show
+EMBED = 8000  # pictures of up to this many bytes are written into the stylesheets
 MARKDOWN = (".md", ".markdown")
-# Top-level files and folders that belong to the tooling, not to the site.
 TOOLING = {"node_modules", "venv", "__pycache__", "package.json", "package-lock.json",
            "wrangler.toml", "wrangler.json", "wrangler.jsonc"}
-# Cloudflare Pages reads these from the root of the output, so they are
-# published although their names start with an underscore.
 CLOUDFLARE = {"_headers", "_redirects"}
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
@@ -49,8 +40,8 @@ RE_HR = re.compile(r"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})
 RE_FENCE = re.compile(r"^( {0,3})(`{3,}|~{3,})(.*)$")
 RE_QUOTE = re.compile(r"^ {0,3}> ?(.*)$")
 RE_LIST = re.compile(r"^( {0,3})([*+-]|[0-9]{1,9}[.)])( +|$)(.*)$")
-RE_HTML_BLOCK = re.compile(r"^ {0,3}(?:<!--|</?(?:%s)(?=[ \t/>]|$))" % BLOCK_TAGS, re.I)
-RE_HTML_RAW = re.compile(r"^ {0,3}<(script|pre|style|textarea)(?=[ \t>]|$)", re.I)
+RE_HTML_BLOCK = re.compile(r"^ {0,3}(?:<!--|</?(?:%s)(?=[ \t/>]|$))" % BLOCK_TAGS, re.I | re.A)
+RE_HTML_RAW = re.compile(r"^ {0,3}<(script|pre|style|textarea)(?=[ \t>]|$)", re.I | re.A)
 RE_REFDEF = re.compile(
     r"^ {0,3}\[((?:[^\]\\]|\\.)+)\]:[ \t]*(<[^>\n]*>|\S+)"
     r"(?:[ \t]+(\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|\((?:[^)\\]|\\.)*\)))?[ \t]*$")
@@ -58,11 +49,11 @@ RE_NOTEDEF = re.compile(r"^ {0,3}\[\^([^\]\s]+)\]:[ \t]?(.*)$")
 RE_TABLE_DELIM = re.compile(r"^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")
 RE_TASK = re.compile(r"^\[([ xX])\][ \t]+")
 RE_WIKI = re.compile(r"\[\[([^\[\]\n]+)\]\]")
-# Placeholder for the address of a [[link]]. The target is known only after
-# every post has been read, so Names replaces the mark later.
+# A [[link]] is written out with this mark in place of its address, which is
+# only known once every post has been read; see Names.
 WIKI_MARK = ""
 RE_WIKI_LINK = re.compile(r'<a href="%s(\d+)%s">(.*?)</a>' % (WIKI_MARK, WIKI_MARK), re.S)
-RE_DATE_PREFIX = re.compile(r"^\d{4}-\d{1,2}-\d{1,2}[-_ ]*")
+RE_DATE_PREFIX = re.compile(r"^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}[-_ ]*")
 
 RE_ENTITY = re.compile(r"&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
 RE_AUTOLINK = re.compile(
@@ -83,6 +74,8 @@ RE_NOT_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 RE_FIGURE = re.compile(r"^(<a\b[^>]*>)?(<img\b[^>]*>)(</a>)?$")
 RE_SVG_TAG = re.compile(rb"<svg\b[^>]*>", re.I)
 RE_SVG_LENGTH = re.compile(r"\s*([0-9]*\.?[0-9]+)\s*(px|pt|pc|mm|cm|in)?\s*$")
+RE_CSS_URL = re.compile(r"""url\(\s*(["']?)([^"'()]+)\1\s*\)""")
+PICTURES = {".svg": "image/svg+xml", ".png": "image/png"}
 SVG_UNITS = {None: 1, "px": 1, "pt": 4 / 3, "pc": 16, "mm": 96 / 25.4, "cm": 96 / 2.54, "in": 96}
 _ticks = {}
 
@@ -100,7 +93,9 @@ def plain(fragment):
 
 
 def unescape_md(s):
-    return html.unescape(re.sub(r"\\([%s])" % re.escape(ESCAPABLE), r"\1", s))
+    # Only entities that end in ";" count, so "?a=1&copy=2" stays an address.
+    s = re.sub(r"\\([%s])" % re.escape(ESCAPABLE), r"\1", s)
+    return RE_ENTITY.sub(lambda m: html.unescape(m.group(0)), s)
 
 
 def label_key(s):
@@ -108,7 +103,8 @@ def label_key(s):
 
 
 def is_punct(c):
-    return unicodedata.category(c)[0] in "PS"
+    kind = unicodedata.category(c)
+    return kind[0] in "PS" or (kind == "Cn" and 0x1F000 <= ord(c) < 0x1FC00)
 
 
 def indent_of(line):
@@ -564,8 +560,8 @@ class Markdown(object):
         return '<section class="footnotes">\n<ol>\n%s\n</ol>\n</section>' % "\n".join(items)
 
     def figure(self, text):
-        # An image that is alone in its paragraph becomes a <figure>. Its title,
-        # if there is one, becomes the caption, and the picture links to the
+        # An image standing alone in its paragraph becomes a figure. Its title,
+        # if it has one, is shown as the caption, and the picture links to the
         # full-size file unless the author already put it inside a link.
         m = RE_FIGURE.match(text.strip())
         if not m or bool(m.group(1)) != bool(m.group(3)):
@@ -608,9 +604,9 @@ class Markdown(object):
         return hid
 
     def wikilink(self, raw):
-        # Accepted forms: [[name]], [[name|shown text]], [[name#heading]] and
-        # [[#heading]]. Without shown text, the link text is the target as
-        # typed, minus folders and .md, with "›" in place of "#".
+        # [[name]], [[name|shown text]], [[name#heading]] or [[#heading]].
+        # Without shown text the link reads as typed, minus any folders and
+        # .md, with "›" for the "#".
         raw = unescape_md(raw)
         target, _, alias = raw.partition("|")
         target, _, fragment = target.partition("#")
@@ -863,10 +859,10 @@ class Markdown(object):
         return (hit[0], hit[1], i) if hit else None
 
     def loose_image(self, text, i):
-        # CommonMark requires <...> around a destination with spaces, but file
-        # names such as "Screenshot 2026-11-07 at 10.00.00.png" are common, so
-        # an image destination may contain bare spaces. It extends to the
-        # matching ")", minus an optional quoted title at the end.
+        # CommonMark wants <...> around a destination that contains spaces, but
+        # names like "Screenshot 2026-11-07 at 10.00.00.png" are common enough
+        # that an image takes them as they are: everything up to the matching
+        # ")", minus an optional quoted title at the end.
         n, k, depth = len(text), i + 1, 0
         while k < n and text[k] != "\n":
             if text[k] == "\\":
@@ -907,7 +903,10 @@ class Folder(object):
         self.folders, self.posts = {}, []
 
     def sorted_folders(self):
-        return sorted(self.folders.values(), key=lambda f: natural(f.name))
+        # years first, the newest on top, like the posts; then the rest by name
+        folders = sorted(self.folders.values(), key=lambda f: natural(f.name))
+        years = [f for f in folders if re.match(r"[0-9]{4}$", f.name)]
+        return years[::-1] + [f for f in folders if f not in years]
 
     def sorted_posts(self):
         dated = sorted((p for p in self.posts if p.date), key=lambda p: (p.date, natural(p.text)))
@@ -915,18 +914,19 @@ class Folder(object):
         return dated[::-1] + undated
 
     def walk(self):
+        # in the order of the archive: a folder's own posts, then its folders
+        for p in self.sorted_posts():
+            yield p
         for f in self.sorted_folders():
             for p in f.walk():
                 yield p
-        for p in self.sorted_posts():
-            yield p
 
     def count(self):
         return len(self.posts) + sum(f.count() for f in self.folders.values())
 
 
 def natural(s):
-    return [int(t) if t.isdigit() else t.casefold() for t in re.split(r"(\d+)", s)]
+    return [int(t) if k % 2 else t.casefold() for k, t in enumerate(re.split(r"([0-9]+)", s))]
 
 
 def front_matter(text):
@@ -945,7 +945,7 @@ def front_matter(text):
 
 
 def parse_date(s):
-    m = re.match(r"\s*(\d{4})-(\d{1,2})-(\d{1,2})", s or "")
+    m = re.match(r"\s*([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})", s or "")
     if not m:
         return None
     try:
@@ -1016,9 +1016,10 @@ def read_post(path, rel, taken_ids):
     post.body = md.convert(body)
     post.headings = md.headings
     post.wikilinks = md.wikilinks
-    # The description goes into the page's <meta> tag and the summary onto
-    # the home page and into the feed. Both are the front matter's description
-    # if it has one; otherwise they are the start of the first paragraph.
+    # The description goes in the page's <meta> and in the note of the post's
+    # row; the summary, which is longer, goes in the feed. Both are the front
+    # matter's description if there is one, otherwise the start of the first
+    # paragraph, or of the whole text if it has none.
     lead = meta.get("description")
     if lead:
         post.description = post.summary = lead
@@ -1028,6 +1029,9 @@ def read_post(path, rel, taken_ids):
             lead = " ".join(plain(RE_NOTE_MARK.sub("", para)).split())
             if lead:
                 break
+        if not lead:
+            text = re.sub(r"<(script|style)\b.*?</\1\s*>", " ", post.body, flags=re.S | re.I)
+            lead = " ".join(plain(text).split())
         post.description = shorten(lead, 160)
         post.summary = shorten(lead, 320)
     post.words = len(RE_WORD.findall(plain(post.body)))
@@ -1041,22 +1045,19 @@ def shorten(text, limit):
 
 
 def name_key(s):
-    # Normalised form of a name. "A Static Site", "a-static-site" and
-    # "a_static_site" give the same key, and so do "İstanbul" and "istanbul".
+    # "A Static Site", "a-static-site" and "a_static_site" are the same name,
+    # and so are "İstanbul" and "istanbul".
     s = unicodedata.normalize("NFKD", s.casefold())
     s = "".join(c for c in s if not unicodedata.combining(c))
     return " ".join(re.sub(r"[\W_]+", " ", s).split())
 
 
 class Names(object):
-    """Resolves the targets of [[wiki links]].
-
-    A link can name a post by its file name, with or without the date prefix,
-    or by its title, and case, accents and punctuation are ignored. When two
-    posts share a name, a folder path in front of it selects one
-    ([[notes/zig/comptime]]), counted from the top of the site or from the
-    folder of the linking post. A "#heading" suffix links to a heading of the
-    target by its text."""
+    """Works out which post a [[link]] means. A name can be the post's file
+    name, with or without its date, or its title; case, accents and
+    punctuation don't matter. Put folders in front ([[notes/zig/comptime]],
+    from the top or from the linking post's folder) to pick between posts
+    with the same name. "#heading" links to a heading by its text."""
 
     def __init__(self, posts, drafts):
         self.posts = posts
@@ -1097,11 +1098,11 @@ class Names(object):
             hits = [p for p in pool if p.keys[tier] == key]
             if not hits:
                 continue
-            near = [p for p in hits if p.dirs == here.dirs] or hits
+            near = sorted([p for p in hits if p.dirs == here.dirs] or hits, key=lambda p: natural(p.rel))
             if len(near) > 1:
                 self.warn(here, raw, "could mean %s; using the first, put its folder in "
                           "front to pick another" % " or ".join(p.rel for p in near))
-            return min(near, key=lambda p: natural(p.rel))
+            return near[0]
         if not folder and key in self.drafts:
             self.warn(here, raw, "is a draft (%s), so it shows as not written yet" % self.drafts[key])
         else:
@@ -1145,15 +1146,14 @@ def md_to_html(url):
 
 
 def image_finder(post_rel):
-    """Returns a function from an image address in the post at post_rel to the
-    picture's (width, height), or None for remote images and unknown formats.
-
-    A local image that is missing from the published output produces a
-    warning, because it would appear as a broken picture."""
+    """Returns a function that, given an image URL from the post at post_rel,
+    gives the picture's (width, height), or None for remote images and
+    formats it can't read. Local images that won't be published get a
+    warning, since they would show up as broken pictures."""
     here = os.path.dirname(post_rel)
 
     def find(url):
-        if re.match(r"^(?:[A-Za-z]:[\\/]|file:)", url, re.I):
+        if re.match(r"^(?:[A-Za-z]:[\\/]|file:)", url, re.I | re.A):
             warn("%s: image %s points at a file on your computer, not in the site folder"
                  % (post_rel, url))
             return None
@@ -1180,7 +1180,7 @@ def image_finder(post_rel):
 
 
 def image_size(path):
-    """(width, height) of a PNG, GIF, JPEG, WebP or SVG file, read from its header, or None."""
+    """(width, height) of a PNG, GIF, JPEG, WebP or SVG file, or None."""
     try:
         with open(path, "rb") as fh:
             head = fh.read(30)
@@ -1208,17 +1208,16 @@ def webp_size(head):
     if chunk == b"VP8L" and head[20:21] == b"\x2f":
         bits = struct.unpack("<I", head[21:25])[0]
         return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
-    if chunk == b"VP8X":
+    if chunk == b"VP8X" and len(head) == 30:
         return (1 + int.from_bytes(head[24:27], "little"),
                 1 + int.from_bytes(head[27:30], "little"))
     return None
 
 
 def jpeg_size(fh):
-    # Walk the JPEG segments up to the frame header. Phone cameras often
-    # store portrait photos sideways together with an Exif orientation tag,
-    # and browsers rotate them for display, so for orientations 5 to 8 the
-    # width and height are swapped.
+    # Walk the segments up to the frame header. Phone pictures are often
+    # stored sideways with an Exif note to turn them, and browsers do turn
+    # them, so the width and height are swapped for those.
     fh.seek(2)
     turned = False
     while True:
@@ -1295,11 +1294,11 @@ def rebase(chunk, root):
     return re.sub(r'(\s(?:href|src)=")([^"]*)(")', fix, chunk)
 
 
-# Theme switching without JavaScript. Every page is written twice, once as
-# itself and once as a twin in the other theme (notes.html and
-# notes.flip.html). The switch in the header links each page to its twin, and
-# inside a twin every link to another page of the site points to that page's
-# twin, so the chosen theme stays in effect from page to page.
+# Every page is written twice: as itself, and as its twin with the lights the
+# other way round (Storage.html and Storage.flip.html). The switch in the
+# header (class "switch") links each to the other, and a twin's links to pages lead
+# to their twins, so the lights stay as they are set from page to page,
+# without a script.
 FLIP = ".flip.html"
 
 
@@ -1308,8 +1307,7 @@ def flip_name(name):
 
 
 def write_page(rel, page, pages):
-    """Writes the page at rel and its twin. pages holds all page paths and
-    decides which links in the twin are rewritten."""
+    """Writes the page at rel (a path in the site) and its twin; pages are all the pages' paths."""
     name = posixpath.basename(rel)
     twin = posixpath.join(posixpath.dirname(rel), flip_name(name))
     for path, text in ((rel, set_switch(page, flip_name(name))), (twin, flipped(page, rel, pages))):
@@ -1320,15 +1318,19 @@ def write_page(rel, page, pages):
 
 
 def set_switch(page, target):
-    """Points the theme switch (#lights) at target, a page in the same folder."""
-    href = ' href="%s#lights"' % esc_attr(quote(target, safe="/"))
-    return re.sub(r'<a\b[^>]*\bid="lights"[^>]*>',
-                  lambda m: re.sub(r'\shref="[^"]*"', lambda _: href, m.group(0), count=1),
-                  page, count=1)
+    """Points the header's switches at target, a page in the same folder, and keeps their #part."""
+    path = esc_attr(quote(target, safe="/"))
+
+    def switch(m):
+        return re.sub(r'(\shref=")[^"#]*', lambda h: h.group(1) + path, m.group(0), count=1)
+
+    def header(m):
+        return re.sub(r'<a\b[^>]*\bclass="switch"[^>]*>', switch, m.group(0))
+    return re.sub(r'<header\b[^>]*\bid="header".*?</header>', header, page, count=1, flags=re.S)
 
 
 def flipped(page, rel, pages):
-    """The twin of the page at rel, in the other theme."""
+    """The twin of the page at rel."""
     here = posixpath.dirname(rel)
 
     def fix(m):
@@ -1348,7 +1350,7 @@ def flipped(page, rel, pages):
     page = re.sub(r'(\shref=")([^"]*)(")', fix, page)
     page = set_switch(page, posixpath.basename(rel))
     page = re.sub(r"<html\b[^>]*>", mark, page, count=1)
-    # search engines should index each page only once, under its own address
+    # one address for search engines: the page's own
     return page.replace("</head>", '<meta name="robots" content="noindex">\n</head>', 1)
 
 
@@ -1373,20 +1375,20 @@ class Site(object):
         head = pick(index, r"<head\b[^>]*>.*?</head>", "<head>")
         self.head = head[head.index(">") + 1:-len("</head>")]
         self.header = pick(index, r'^[ \t]*<header\b[^>]*\bid="header".*?</header>', '<header id="header">')
-        self.tabs = pick(index, r'^[ \t]*<nav\b[^>]*\bclass="tabs".*?</nav>', '<nav class="tabs">')
         self.footer = pick(index, r'^[ \t]*<footer\b[^>]*\bid="footer".*?</footer>', '<footer id="footer">')
-        m = re.search(r'^[ \t]*<div\b[^>]*\bclass="marbles".*?</div>', index, re.S | re.M)
-        self.marbles = m.group(0) if m else ""
+        self.life = pick(index, r'^[ \t]*<div\b[^>]*\bclass="life".*?</div>', '<div class="life">')
+        self.marbles = pick(index, r'^[ \t]*<div\b[^>]*\bclass="marbles".*?</div>', '<div class="marbles">')
         title = re.search(r"<title>(.*?)</title>", index, re.S)
         self.name = title.group(1).split("::")[0].strip() if title else ""
         author = re.search(r'<meta name="author" content="([^"]*)"', index)
         self.author = author.group(1).strip() if author else ""
+        about = re.search(r'<meta name="description" content="([^"]*)"', index)
+        self.about = about.group(1).strip() if about else ""
         lang = re.search(r'\slang="([^"]*)"', self.html_tag)
         self.lang = lang.group(1) if lang else ""
-        # Ids already used by index.html and the post template. Headings in a
-        # post must not reuse them, which is why "print" and "contents" are
-        # added here.
-        self.ids = set(re.findall(r'\sid="([^"]+)"', index)) | {"print", "contents"}
+        # Ids used by index.html and by the post template below, so that
+        # headings in a post never take one of them.
+        self.ids = set(re.findall(r'\sid="([^"]+)"', index)) | {"print", "contents", "contents-label"}
 
     def page(self, post, prev, nxt, recent):
         root = "../" * len(post.dirs)
@@ -1397,185 +1399,242 @@ class Site(object):
                       lambda m: m.group(1) + esc_attr(post.description) + m.group(2), head)
         html_tag = self.html_tag
         if post.lang:
-            html_tag = re.sub(r'lang="[^"]*"', 'lang="%s"' % esc_attr(post.lang), html_tag)
+            html_tag = re.sub(r'lang="[^"]*"', lambda m: 'lang="%s"' % esc_attr(post.lang), html_tag)
 
-        tabs = re.sub(r'\s+class="on"', "", rebase(self.tabs, root))
-        blog_tab = 'href="%sindex.html#blog"' % root
-        tabs = tabs.replace(blog_tab, blog_tab + ' class="on"', 1)
-
-        crumbs, path = ['<a href="%sindex.html#blog">Blog</a>' % root], []
+        crumbs, path = ['<a href="%sindex.html#home">Home</a>' % root], []
         for part in post.dirs:
             path.append(part)
             crumbs.append('<a href="%sindex.html#%s">%s</a>' % (
                 root, esc_attr(quote(folder_id(path), safe="/")), esc(part)))
         crumbs.append(esc(post.file))
 
-        pager = ""
-        if prev or nxt:
-            links = []
-            if prev:
-                links.append('<a class="prev" href="%s">&laquo; %s</a>' % (
-                    esc_attr(link(post, prev)), prev.html))
-            if nxt:
-                links.append('<a class="next" href="%s">%s &raquo;</a>' % (
-                    esc_attr(link(post, nxt)), nxt.html))
-            pager = ('\n          <nav class="pager" aria-label="More posts">\n            %s\n'
-                     '          </nav>\n' % "\n            ".join(links))
+        facts = []
+        if post.date:
+            facts.append(("Posted on", time_tag(post.date)))
+        facts.append(("Length", words(post)))
+        facts = "\n".join("          <div><dt>%s</dt> <dd>%s</dd></div>" % fact for fact in facts)
 
-        when = "Posted on " + time_tag(post.date) if post.date else ""
-        body = indent_html(post.body, "              ")
-        toc = toc_html(post.headings, "          ")
-        latest = "\n".join("              " + item for item in recent_items(
-            recent, lambda p: link(post, p), here=post))
-        if latest:
-            latest = """
-          <section>
-            <h2>Recent posts</h2>
-            <ul class="recent">
-%s
-            </ul>
-          </section>
-""" % latest
+        # Only the home page has an archive to keep open.
+        header = re.sub(r'\n[^\n]*#archive" class="switch"[^\n]*', "", self.header)
+        header = re.sub(r"\n\s*<!--.*?-->", "", header, flags=re.S)
+
+        def listed(posts):
+            return "\n".join("        " + post_row(p, link(post, p), here=p is post) for p in posts)
+
+        # Side by side in the archive; by age when the dates allow it.
+        before, after = "Previous", "Next"
+        if all(p is None or (p.date and post.date) for p in (prev, nxt)) and (
+                (prev.date if prev else post.date) or date.min) >= (post.date or date.min) >= (
+                (nxt.date if nxt else post.date) or date.min):
+            before, after = "Newer", "Older"
+        more = "".join(section(label, '<ul class="rows">\n%s\n      </ul>' % listed([p]))
+                       for label, p in ((before, prev), (after, nxt)) if p)
+        if more:
+            more = '\n    <nav class="pager" aria-label="More posts">%s\n    </nav>\n' % more
+        if recent:
+            more += section("Recent posts", '<ul class="rows">\n%s\n      </ul>' % listed(recent))
+        if more:
+            more = '\n    <div class="side">\n%s\n\n    </div>\n' % more
+        feed = ('\n          <li><a class="feed" href="%s" title="Subscribe to my posts">RSS feed</a></li>'
+                % (root + FEED)) if URL else ""
 
         return """<!DOCTYPE html>
 {html}
 <head>{head}</head>
 <body>
 
-<p class="print-note" id="print"><strong>Print preview.</strong> Press Ctrl+P/&#8984;P to print my post. <a href="#">&laquo; Back to the post</a></p>
+<a class="skip" href="#content">Skip to the content</a>
+
+<p class="print-note" id="print"><strong>Print preview.</strong> Press Ctrl+P/&#8984;P to print my post. <a href="#">Back to the post</a></p>
 
 <div id="page">
 
 {header}
 
-  <div id="columns">
+  <main id="content" tabindex="-1">
 
-{tabs}
+    <div class="desk">
 
-    <main id="content">
+    <article class="post sheet">
 
-      <p class="crumbs">{crumbs}</p>
-
-      <div class="cols">
-
-        <div class="primary">
-
-          <article class="post">
-
-            <header class="post-head">
-              <h2>{title}</h2>
-              <p class="meta">{when}</p>
-              <ul class="tools">
-                <li><a class="print" href="#print" title="Print this post">Print</a></li>
-                <li><a class="markdown" href="{source}" download title="Download this post as Markdown">Markdown</a></li>
-              </ul>
-            </header>
-
-            <div class="text">
+      <header class="post-head">
+        <p class="crumbs"><span>{crumbs}</span></p>
+        <h2>{title}</h2>
+        <dl>
+{facts}
+        </dl>
+        <ul class="tools">
+          <li class="printer"><a href="#print" title="Print this post">Print</a></li>
+          <li class="markdown"><a href="{source}" download title="Download this post as Markdown">Markdown</a></li>{feed}
+        </ul>
+      </header>
+{toc}
+      <div class="text">
 
 {body}
 
-            </div>
-
-          </article>
-{pager}
-        </div>
-
-        <aside class="sidebar">
-{toc}{latest}
-        </aside>
-
       </div>
 
-    </main>
+    </article>
+{more}
+    </div>
 
-  </div>
+  </main>
 
-</div>
+{life}
 
 {footer}
+
+</div>
 
 {marbles}
 
 </body>
 </html>
-""".format(html=html_tag, head=head, header=rebase(self.header, root), tabs=tabs,
-           crumbs=" / ".join(crumbs), title=post.html, when=when, source=esc_attr(quote(post.file)),
-           body=body, pager=pager, toc=toc, latest=latest,
-           footer=rebase(self.footer, root), marbles=self.marbles)
+""".format(html=html_tag, head=head, header=rebase(header, root), facts=facts,
+           crumbs=" / ".join(crumbs), title=post.html, source=esc_attr(quote(post.file)),
+           body=indent_html(post.body, "        "), toc=toc_html(post.headings), more=more, feed=feed,
+           life=self.life, footer=rebase(self.footer, root), marbles=self.marbles)
 
 
-def toc_html(headings, pad):
-    # Table of contents from the two highest heading levels of the post. It
-    # is left out when it would have fewer than two entries.
+# Every list on the site is made of the same row, and style.css lays its cells out:
+#   key (a date) | item (the link) | size (words, kB or host)
+# with the note under the item. A row with an icon has the icon first, and its
+# date under the size.
+def row(item, key="", size="", note="", cls=""):
+    cells = [("key", key), ("size", size), ("note", note)]
+    cells = ['<span class="%s">%s</span>' % (name, text) if text else "" for name, text in cells]
+    return "<li%s>%s</li>" % (' class="%s"' % cls if cls else "",
+                              " ".join(c for c in [cells[0], item, cells[1], cells[2]] if c))
+
+
+def words(post):
+    return "%s word%s" % ("{:,}".format(post.words), "" if post.words == 1 else "s")
+
+
+def post_row(post, href, here=False):
+    if here:
+        item = '<strong class="item">%s</strong>' % esc(post.text)
+    else:
+        item = '<a class="item" href="%s">%s</a>' % (esc_attr(href), esc(post.text))
+    return row(item, time_tag(post.date) if post.date else "undated", words(post), esc(post.description),
+               "post here" if here else "post")
+
+
+def section(label, body, attr=""):
+    return "\n    <section%s>\n      <h2>%s</h2>\n      %s\n    </section>" % (attr, label, body)
+
+
+def toc_html(headings):
+    # The two top heading levels of a post, if there are at least two entries.
     if not headings:
         return ""
     top = min(level for level, _, _ in headings)
-    items = []
-    for level, hid, text in headings:
-        if level == top or not items:
-            items.append(((hid, text), []))
-        elif level == top + 1:
-            items[-1][1].append((hid, text))
-    if sum(1 + len(subs) for _, subs in items) < 2:
+    items = [(level > top and k > 0, hid, text)
+             for k, (level, hid, text) in enumerate(headings) if level <= top + 1]
+    if len(items) < 2:
         return ""
-
-    def entry(hid, text):
-        return '<a href="#%s">%s</a>' % (esc_attr(hid), esc(text))
-
-    lines = ['<section id="contents">', "  <h2>Contents</h2>", "  <ol>"]
-    for (hid, text), subs in items:
-        if not subs:
-            lines.append("    <li>%s</li>" % entry(hid, text))
-            continue
-        lines.append("    <li>%s" % entry(hid, text))
-        lines.append("      <ol>")
-        lines.extend("        <li>%s</li>" % entry(*sub) for sub in subs)
-        lines.append("      </ol>")
-        lines.append("    </li>")
-    lines += ["  </ol>", "</section>"]
-    return "\n" + "\n".join(pad + line for line in lines) + "\n"
-
-
-def recent_items(recent, href, here=None):
-    items = []
-    for p in recent:
-        if p is here:
-            items.append('<li class="here"><strong>%s</strong> %s</li>' % (esc(p.text), time_tag(p.date)))
-        else:
-            items.append('<li><a href="%s">%s</a> %s</li>' % (
-                esc_attr(href(p)), esc(p.text), time_tag(p.date)))
-    return items
+    lines = ["        " + row('<a class="item" href="#%s">%s</a>' % (esc_attr(hid), esc(text)),
+                              cls="sub" if sub else "") for sub, hid, text in items]
+    # The label is no heading: the text's own headings belong to the post's title.
+    return """
+    <section id="contents" aria-labelledby="contents-label">
+      <p class="label" id="contents-label">Contents</p>
+      <ol class="rows">
+%s
+      </ol>
+    </section>
+""" % "\n".join(lines)
 
 
 def front_html(posts, opening, pad):
-    # The list of newest posts on the home page. Each entry shows the title,
-    # date, folder and summary, followed by a "Read more" link with the word
-    # count.
-    lines = [opening]
-    for p in posts:
-        href = esc_attr(quote(p.out, safe="/"))
-        meta = [time_tag(p.date)] if p.date else []
-        if p.dirs:
-            meta.append('Filed under <a href="#%s">%s</a>' % (
-                esc_attr(quote(folder_id(p.dirs), safe="/")), esc("/".join(p.dirs))))
-        more = '<a href="%s">Read more &raquo;</a>&nbsp;<span class="words">(%s word%s)</span>' % (
-            href, "{:,}".format(p.words), "" if p.words == 1 else "s")
-        lines.append(pad + "  <li>")
-        lines.append('%s    <h3><a href="%s">%s</a></h3>' % (pad, href, esc(p.text)))
-        if meta:
-            lines.append('%s    <p class="meta">%s</p>' % (pad, " | ".join(meta)))
-        lines.append("%s    <p>%s</p>" % (pad, (esc(p.summary) + " " if p.summary else "") + more))
-        lines.append(pad + "  </li>")
-    lines.append(pad + "</ul>")
-    return "\n".join(lines)
+    lines = [pad + "  " + post_row(p, quote(p.out, safe="/")) for p in posts]
+    return "\n".join([opening] + lines + [pad + "</ul>"])
+
+
+def link_rows(index):
+    # Fills in the rows of the links that index.html lists by hand. A file
+    # gets the month in its name (..._12_2026.pdf) and its size, a site its
+    # host, and the feed this site's.
+    def cells(url, blind):
+        if url == FEED:
+            return "", esc(URL.partition("://")[2].strip("/")), ""
+        if re.match(r"^https?://", url, re.I):
+            address = re.sub(r"^https?://(?:www\.)?", "", unquote(url), flags=re.I).rstrip("/")
+            host, _, rest = address.partition("/")
+            if re.search(r"\.(?:com|org|net|edu)$", host):
+                host = ".".join(host.split(".")[-2:])
+            # "wiki/File:Some_picture_-_WGA4865.jpg" is noted as "Some picture"
+            rest = rest.rpartition(":")[2].replace("_", " ")
+            rest = re.sub(r"(?: - [A-Z]+\d+)?\.(?:jpe?g|png|gif|svg|webp)$", "", rest, flags=re.I)
+            return "", esc(host), "" if blind else esc(rest)
+        if re.match(r"^(?:[A-Za-z][A-Za-z0-9+.-]*:|//|#)", url):
+            return "", "", ""
+        path = os.path.join(ROOT, unquote(re.sub(r"[?#].*", "", url, flags=re.S)).lstrip("/"))
+        if not os.path.isfile(path):
+            warn("index.html links to %s, which is not there" % url)
+            return "", "", ""
+        name = os.path.basename(path)
+        when = re.search(r"_(0[1-9]|1[0-2])_([0-9]{4})\.", name)
+        key = '<time datetime="%s-%s">%s %s</time>' % (
+            when.group(2), when.group(1), MONTHS[int(when.group(1)) - 1], when.group(2)) if when else ""
+        size = "%s %d kB" % (os.path.splitext(name)[1][1:].upper(), max(1, round(os.path.getsize(path) / 1000)))
+        return key, size, esc(name)
+
+    def fix(m):
+        attrs, label = m.group(2), m.group(3)
+        url = re.search(r'\shref="([^"]*)"', attrs)
+        if not url:
+            return m.group(0)
+        cls = re.search(r'\sclass="([^"]*)"', m.group(1))
+        cls = cls.group(1) if cls else ""
+        own = re.search(r'\sclass="([^"]*)"', attrs)
+        attrs = re.sub(r'\sclass="[^"]*"', "", attrs)
+        a = '<a class="%s"%s>%s</a>' % (" ".join(["item"] + (own.group(1).split() if own else [])), attrs, label)
+        key, size, note = cells(html.unescape(url.group(1)), "blind" in cls.split())
+        return row(a, key, size, note, cls)
+
+    def rows(m):
+        return re.sub(r"<li\b([^>]*)>\s*<a\b([^>]*)>(.*?)</a>\s*</li>", fix, m.group(0), flags=re.S)
+    return re.sub(r'<ul\b[^>]*\bclass="(?:[^"]*\s)?rows(?:\s[^"]*)?"[^>]*>.*?</ul>', rows, index, flags=re.S)
+
+
+def resolve(base, url):
+    # Like urljoin(), which stops the build with a ValueError when a post has a
+    # malformed address in it, such as "https://[x".
+    if not url or re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", url):
+        return url or base
+    host, path, query, fragment = re.match(
+        r"(//[^/?#]*)?([^?#]*)(\?[^#]*)?(#.*)?", url, re.S).groups("")
+    scheme, _, rest = base.partition("://")
+    home, _, here = rest.partition("/")
+    if not host:
+        if not path:
+            path = "/" + here
+        elif not path.startswith("/"):
+            path = "/" + here.rpartition("/")[0] + "/" + path if "/" in here else "/" + path
+        host = "//" + home
+    parts = []
+    names = path.split("/")
+    for k, name in enumerate(names):
+        last = k == len(names) - 1
+        if name == "..":
+            if len(parts) > 1:
+                parts.pop()
+        elif name != ".":
+            parts.append(name)
+            continue
+        if last:
+            parts.append("")
+    return scheme + ":" + host + "/".join(parts) + (query if query != "?" else "") + (
+        fragment if fragment != "#" else "")
 
 
 def absolute(fragment, base):
-    # A feed reader shows the post outside its page, so relative addresses
-    # in the content are made absolute.
+    # A feed reader shows a post away from its page, so every address in
+    # it has to be a full one.
     def attr(m):
-        return m.group(1) + esc_attr(urljoin(base, html.unescape(m.group(2)))) + m.group(3)
+        return m.group(1) + esc_attr(resolve(base, html.unescape(m.group(2)))) + m.group(3)
 
     def tag(m):
         return re.sub(r'(\s(?:href|src)=")([^"]*)(")', attr, m.group(0))
@@ -1584,37 +1643,37 @@ def absolute(fragment, base):
 
 
 def feed_xml(site, posts):
-    # Atom feed with the full text of the newest posts. Only dated posts are
-    # included, and because a post date has no time of day, every timestamp
-    # is midnight UTC.
-    def stamp(d):
-        return d.isoformat() + "T00:00:00Z"
-
-    def lang(code):
-        return ' xml:lang="%s"' % esc_attr(code) if code else ""
+    # An RSS feed with the whole text of the newest posts. They carry no time of
+    # day, so every time is midnight; a post without a date has none.
+    def tag(name, text):
+        return "<%s>%s</%s>" % (name, esc(text), name)
 
     home = URL.rstrip("/") + "/"
-    name = esc(html.unescape(site.name))
     out = ['<?xml version="1.0" encoding="utf-8"?>',
-           '<feed xmlns="http://www.w3.org/2005/Atom"%s>' % lang(site.lang),
-           "  <title>%s</title>" % name,
-           '  <link href="%s"/>' % esc_attr(home),
-           '  <link rel="self" type="application/atom+xml" href="%s"/>' % esc_attr(home + FEED),
-           "  <id>%s</id>" % esc(home),
-           "  <updated>%s</updated>" % stamp(posts[0].date if posts else date.today()),
-           "  <author><name>%s</name></author>" % (esc(html.unescape(site.author)) or name)]
+           '<?xml-stylesheet type="text/css" href="assets/css/feed.css"?>',
+           '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"'
+           ' xmlns:content="http://purl.org/rss/1.0/modules/content/">',
+           "<channel>",
+           "  " + tag("title", html.unescape(site.name)),
+           "  " + tag("link", home),
+           "  " + tag("description", html.unescape(site.about))]
+    if site.lang:
+        out.append("  " + tag("language", site.lang))
+    out.append('  <atom:link rel="self" type="application/rss+xml" href="%s"/>' % esc_attr(home + FEED))
     for p in posts:
         url = home + quote(p.out, safe="/")
-        out += ["  <entry%s>" % lang(p.lang),
-                "    <title>%s</title>" % esc(p.text),
-                '    <link href="%s"/>' % esc_attr(url),
-                "    <id>%s</id>" % esc(url),
-                "    <updated>%s</updated>" % stamp(p.date)]
-        if p.summary:
-            out.append("    <summary>%s</summary>" % esc(p.summary))
-        out += ['    <content type="html">%s</content>' % esc(absolute(p.body, url)),
-                "  </entry>"]
-    out.append("</feed>")
+        text = absolute(p.body, url)
+        if p.lang:
+            text = '<div lang="%s">\n%s\n</div>' % (esc_attr(p.lang), text)
+        cells = [("title", p.text), ("link", url), ("guid", url)]
+        if p.date:
+            when = datetime(p.date.year, p.date.month, p.date.day, tzinfo=timezone.utc)
+            cells.append(("pubDate", format_datetime(when)))
+        # Both of these are HTML to a feed reader, so the summary, which is
+        # plain text, is escaped once more.
+        cells += [("description", esc(p.summary)), ("content:encoded", text)]
+        out += ["  <item>"] + ["    " + tag(*cell) for cell in cells] + ["  </item>"]
+    out += ["</channel>", "</rss>"]
     return RE_NOT_XML.sub("", "\n".join(out)) + "\n"
 
 
@@ -1642,9 +1701,8 @@ def list_slots(index, name):
 
 
 def fill(index, name, make):
-    # Replaces every <ul class="name">...</ul> in index.html with the result
-    # of make(opening_tag, indentation). The opening tag is passed on as
-    # written, so its other attributes are kept.
+    # Swaps every <ul class="name">...</ul> in index.html for make(opening
+    # tag, indentation), keeping the opening tag as the author wrote it.
     out, at = [], 0
     for m in list_slots(index, name):
         if m.start() < at:
@@ -1657,27 +1715,29 @@ def fill(index, name, make):
 
 
 def tree_html(top, opening, pad):
+    # Folders inside folders, each a row that opens and closes the rows under it.
     lines = [opening]
 
-    def folder(f, depth):
-        p = pad + "  " + "      " * depth
+    def folder(f, p):
+        n = f.count()
         lines.append('%s<li id="%s">' % (p, esc_attr(folder_id(f.path.split("/")))))
-        lines.append("%s  <details open>" % p)
-        lines.append('%s    <summary>%s <span class="count">(%d)</span></summary>' % (
-            p, esc(f.name), f.count()))
-        lines.append("%s    <ul>" % p)
+        lines.append('%s  <details open>' % p)
+        lines.append('%s    <summary><span class="folder">%s</span> <span class="size">%d post%s</span></summary>' % (
+            p, esc(f.path), n, "" if n == 1 else "s"))
+        if f.posts:
+            lines.append('%s    <ul class="rows">' % p)
+            for post in f.sorted_posts():
+                lines.append("%s      %s" % (p, post_row(post, quote(post.out, safe="/"))))
+            lines.append("%s    </ul>" % p)
         for sub in f.sorted_folders():
-            folder(sub, depth + 1)
-        for post in f.sorted_posts():
-            when = " " + time_tag(post.date) if post.date else ""
-            lines.append('%s      <li class="post"><a href="%s">%s</a>%s</li>' % (
-                p, esc_attr(quote(post.out, safe="/")), esc(post.text), when))
-        lines.append("%s    </ul>" % p)
+            lines.append('%s    <ul class="tree">' % p)
+            folder(sub, p + "      ")
+            lines.append("%s    </ul>" % p)
         lines.append("%s  </details>" % p)
         lines.append("%s</li>" % p)
 
     for f in top.sorted_folders():
-        folder(f, 0)
+        folder(f, pad + "  ")
     lines.append(pad + "</ul>")
     return "\n".join(lines)
 
@@ -1694,12 +1754,43 @@ def skipped(name, at_root, is_dir):
     if at_root:
         if name in TOOLING:
             return True
-        if not is_dir and (name.endswith(".py") or name.lower().endswith(MARKDOWN)):
+        if not is_dir and (name.endswith((".py", ".exs")) or name.lower().endswith(MARKDOWN)):
             return True
     return False
 
 
+def nfc(name):
+    return unicodedata.normalize("NFC", name)
+
+
+def copy(src, dst):
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.copyfile(src, dst)
+    shutil.copymode(src, dst)
+    st = os.stat(src)
+    os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+
+def embed_pictures(css, folder):
+    # Writes the small pictures that the stylesheet css names into it; folder is
+    # where its addresses start from. As files they would come after a page's
+    # first frame, and the icons would pop in whenever a page is opened.
+    def embed(m):
+        path = os.path.join(folder, unquote(m.group(2)))
+        kind = PICTURES.get(os.path.splitext(path)[1].lower())
+        if not kind or not os.path.isfile(path) or os.path.getsize(path) > EMBED:
+            return m.group(0)
+        with open(path, "rb") as fh:
+            return 'url("data:%s,%s")' % (kind, quote(fh.read(), safe=" /:=,;-"))
+
+    with open(css, encoding="utf-8") as fh:
+        text = fh.read()
+    with open(css, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(RE_CSS_URL.sub(embed, text))
+
+
 def main():
+    sys.setrecursionlimit(10000)
     index_path = os.path.join(ROOT, "index.html")
     if not os.path.isfile(index_path):
         sys.exit("build.py: no index.html next to build.py")
@@ -1716,20 +1807,22 @@ def main():
 
     sources = []
     for here, dirs, files in os.walk(ROOT):
-        rel_dir = os.path.relpath(here, ROOT).replace(os.sep, "/")
+        rel_dir = nfc(os.path.relpath(here, ROOT).replace(os.sep, "/"))
         at_root = rel_dir == "."
-        dirs[:] = sorted(d for d in dirs if not skipped(d, at_root, True))
-        for name in sorted(files, key=lambda f: (os.path.splitext(f)[0], not f.endswith(".md"), f)):
+        dirs[:] = sorted((d for d in dirs if not skipped(d, at_root, True)), key=nfc)
+        for raw in sorted(files, key=lambda f: (os.path.splitext(nfc(f))[0], not f.endswith(".md"), nfc(f))):
+            name = nfc(raw)
             if skipped(name, at_root, False):
                 continue
             rel = name if at_root else rel_dir + "/" + name
-            src = os.path.join(here, name)
+            src = os.path.join(here, raw)
             if name.lower().endswith(MARKDOWN):
                 sources.append((src, rel))
             else:
                 dst = os.path.join(OUT, rel)
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                shutil.copy2(src, dst)
+                copy(src, dst)
+                if name.endswith(".css"):
+                    embed_pictures(dst, here)
 
     top, seen, drafts = Folder("", ""), {}, []
     for src, rel in sources:
@@ -1744,10 +1837,8 @@ def main():
             warn("%s and %s both become %s; keeping the first" % (seen[post.out], rel, post.out))
             continue
         seen[post.out] = rel
-        # The Markdown source is published as well, for the download link.
-        dst = os.path.join(OUT, rel)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copy2(src, dst)
+        # The source goes out too, for the "Download as Markdown" link.
+        copy(src, os.path.join(OUT, rel))
         f = top
         for part in post.dirs:
             if part not in f.folders:
@@ -1774,14 +1865,11 @@ def main():
         index = fill(index, "tree", lambda opening, pad: tree_html(top, opening, pad))
     if front:
         index = fill(index, "latest", lambda opening, pad: front_html(front, opening, pad))
-    if recent:
-        items = recent_items(recent, lambda p: quote(p.out, safe="/"))
-        index = fill(index, "recent", lambda opening, pad: "\n".join(
-            [opening] + [pad + "  " + item for item in items] + [pad + "</ul>"]))
+    index = link_rows(index)
     write_page("index.html", index, pages)
     if URL:
         with open(os.path.join(OUT, FEED), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(feed_xml(site, newest[:FEED_POSTS]))
+            fh.write(feed_xml(site, (newest + undated)[:FEED_POSTS]))
     elif 'href="%s"' % FEED in index:
         warn("index.html links to %s, but URL is empty, so no feed was written" % FEED)
 

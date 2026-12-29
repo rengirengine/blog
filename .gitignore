@@ -1,2 +1,5 @@
-# Output of build.exs
+# Output of build.py
 /_site/
+__pycache__/
+.DS_Store
+.claude/
